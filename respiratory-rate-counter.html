@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Respiratory Rate Counter</title>
 <meta name="description" content="Tap once per breath; the respiratory rate is calculated from the time between taps.">
 <style>
@@ -49,13 +49,24 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 .card[data-zf="closed"] .chev{transform:rotate(-90deg)}
 .card[data-zf="closed"] .card-b{display:none}
 .card-b{padding:12px 14px 14px;border-top:1px solid var(--rule)}
+.card.main .card-b{border-top:0;padding-top:14px}
 .k-teal{--k:var(--k-teal)}.k-blue{--k:var(--k-blue)}.k-amber{--k:var(--k-amber)}.k-green{--k:var(--k-green)}.k-violet{--k:var(--k-violet)}.k-red{--k:var(--k-red)}
 
 /* age group */
 .lbl{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
-.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.seg button{font:600 13px/1.2 inherit;font-family:inherit;padding:8px 11px;border-radius:999px;border:1px solid var(--rule-2);background:var(--surface);color:var(--ink-2);cursor:pointer;min-height:36px}
-.seg button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.agebar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.agebar .lbl{margin:0}
+.agewrap{position:relative}
+.agebtn{display:inline-flex;align-items:center;gap:6px;font:600 13.5px/1.2 inherit;font-family:inherit;padding:8px 10px 8px 13px;min-height:36px;border-radius:999px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--surface));color:var(--ink);cursor:pointer}
+.agebtn svg{width:16px;height:16px;color:var(--acc);transition:transform .15s}
+.agebtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.agemenu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;width:240px;max-width:calc(100vw - 32px);margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.agemenu[hidden]{display:none}
+.agemenu li{display:flex;flex-direction:column;padding:8px 10px 8px 30px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;position:relative}
+.agemenu li small{font-size:12px;font-weight:400;color:var(--ink-3)}
+.agemenu li:hover,.agemenu li:focus{background:var(--surface-2);outline:none}
+.agemenu li[aria-selected="true"]{color:var(--acc)}
+.agemenu li[aria-selected="true"]::before{content:"✓";position:absolute;left:10px;top:8px;font-weight:700}
 
 /* readout */
 .readout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:12px}
@@ -141,16 +152,20 @@ a{color:var(--acc)}
     <button type="button" class="zth" id="themeBtn"></button>
   </header>
 
-  <section class="card k-teal" data-key="counter">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">Counter</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <section class="card k-teal main" aria-label="Counter">
     <div class="card-b">
-      <div class="lbl" id="ageLbl">Age group (for the score)</div>
-      <div class="seg" id="ageSeg" role="group" aria-labelledby="ageLbl">
-        <button type="button" data-age="adult">Adult ≥16 y</button>
-        <button type="button" data-age="u2m">Infant &lt;2 mo</button>
-        <button type="button" data-age="2to12m">2–12 mo</button>
-        <button type="button" data-age="1to5y">1–5 y</button>
-        <button type="button" data-age="5to16y">5–15 y</button>
+      <div class="agebar">
+        <span class="lbl" id="ageLbl">Age group</span>
+        <span class="agewrap">
+          <button type="button" class="agebtn" id="ageBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ageLbl ageBtn"><span id="ageCur"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul class="agemenu" id="ageMenu" role="listbox" aria-labelledby="ageLbl" hidden>
+            <li role="option" tabindex="-1" data-age="adult">Adult ≥16 y<small>NEWS2 points</small></li>
+            <li role="option" tabindex="-1" data-age="u2m">Infant &lt;2 mo<small>WHO fast breathing ≥60</small></li>
+            <li role="option" tabindex="-1" data-age="2to12m">2–12 mo<small>WHO fast breathing ≥50</small></li>
+            <li role="option" tabindex="-1" data-age="1to5y">1–5 y<small>WHO fast breathing ≥40</small></li>
+            <li role="option" tabindex="-1" data-age="5to16y">5–15 y<small>No score (N/A)</small></li>
+          </ul>
+        </span>
       </div>
 
       <div class="readout" aria-live="polite">
@@ -273,6 +288,9 @@ const $=id=>document.getElementById(id);
 
 /* ---------- changelog ---------- */
 const changelogData=[
+  {version:'v1.1.2',date:'November 4, 2026',features:[
+    'The counter is now the fixed main screen: always open, with no fold header.',
+    'Age group is now one button showing the current group; tap it to pick another from a popup list that also says which score each group uses.'],bugs:[]},
   {version:'v1.1.0',date:'October 26, 2026',features:[
     'The score is marked provisional (dashed outline, “Count a full minute before scoring”) until taps span a full minute; copied and saved results say so too.',
     'Possible missed or extra taps are flagged: an interval more than 1.7× or less than 0.6× the median turns its bar amber and shows a warning. The rate itself is not changed.',
@@ -308,9 +326,10 @@ paintTheme();
 /* ---------- foldable blocks (main block open by default) ---------- */
 const FOLD_KEY='zfold2:'+document.title;
 let foldState={};try{foldState=JSON.parse(localStorage.getItem(FOLD_KEY)||'{}')||{};}catch(e){}
-document.querySelectorAll('.card').forEach(c=>{
+// The counter (.card.main) is the main screen: no header, never folds.
+document.querySelectorAll('.card[data-key]').forEach(c=>{
   const k=c.dataset.key,h=c.querySelector('.card-h');
-  const open=foldState[k]?foldState[k]==='o':k==='counter';
+  const open=foldState[k]==='o';
   const apply=o=>{c.dataset.zf=o?'open':'closed';h.setAttribute('aria-expanded',o);};
   apply(open);
   h.addEventListener('click',()=>{const o=c.dataset.zf!=='open';apply(o);foldState[k]=o?'o':'c';try{localStorage.setItem(FOLD_KEY,JSON.stringify(foldState));}catch(e){}});
@@ -321,8 +340,22 @@ const AGE_KEY='rrc-age';
 let age='adult';try{const a=localStorage.getItem(AGE_KEY);if(a)age=a;}catch(e){}
 const AGES={adult:'Adult ≥16 y',u2m:'Infant <2 mo','2to12m':'2–12 mo','1to5y':'1–5 y','5to16y':'5–15 y'};
 if(!AGES[age])age='adult';
-function paintAge(){document.querySelectorAll('#ageSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.age===age));}
-$('ageSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-age]');if(!b)return;age=b.dataset.age;try{localStorage.setItem(AGE_KEY,age);}catch(e){}paintAge();render();});
+const ageOpts=[...document.querySelectorAll('#ageMenu [data-age]')];
+function paintAge(){$('ageCur').textContent=AGES[age];ageOpts.forEach(o=>o.setAttribute('aria-selected',o.dataset.age===age));}
+const ageOpen=()=>!$('ageMenu').hidden;
+function openAge(){$('ageMenu').hidden=false;$('ageBtn').setAttribute('aria-expanded','true');(ageOpts.find(o=>o.dataset.age===age)||ageOpts[0]).focus();}
+function closeAge(refocus){$('ageMenu').hidden=true;$('ageBtn').setAttribute('aria-expanded','false');if(refocus)$('ageBtn').focus();}
+function pickAge(a){age=a;try{localStorage.setItem(AGE_KEY,age);}catch(e){}paintAge();render();closeAge(true);}
+$('ageBtn').addEventListener('click',()=>ageOpen()?closeAge(false):openAge());
+$('ageMenu').addEventListener('click',e=>{const o=e.target.closest('[data-age]');if(o)pickAge(o.dataset.age);});
+$('ageMenu').addEventListener('keydown',e=>{
+  const i=ageOpts.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ageOpts[(i+(e.key==='ArrowDown'?1:-1)+ageOpts.length)%ageOpts.length].focus();}
+  else if(e.key==='Home'||e.key==='End'){e.preventDefault();ageOpts[e.key==='Home'?0:ageOpts.length-1].focus();}
+  else if((e.key==='Enter'||e.key===' ')&&i>=0){e.preventDefault();pickAge(ageOpts[i].dataset.age);}
+  else if(e.key==='Tab')closeAge(false);
+});
+document.addEventListener('pointerdown',e=>{if(ageOpen()&&!e.target.closest('.agewrap'))closeAge(false);});
 paintAge();
 
 /* Score for a whole-number rate. Returns {cls,text}. Sources: [1] NEWS2, [2] WHO IMCI. */
@@ -486,13 +519,16 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clear
 /* ---------- input ---------- */
 // pointerdown counts the moment the finger lands (no click delay); click is kept for keyboard/AT activation only.
 let lastPointer=0;
-$('pad').addEventListener('pointerdown',e=>{if(e.button!==0||e.isPrimary===false)return;e.preventDefault();lastPointer=now();tap();});
+$('pad').addEventListener('pointerdown',e=>{if(e.button!==0||e.isPrimary===false)return;e.preventDefault();
+  if(ageOpen()){closeAge(false);return;} // a tap that only closes the age menu is not a breath
+  lastPointer=now();tap();});
 $('pad').addEventListener('click',e=>{if(now()-lastPointer<700)return;if(e.detail===0)tap();});
 $('pad').addEventListener('contextmenu',e=>e.preventDefault());
 $('undoBtn').addEventListener('click',undo);
 $('resetBtn').addEventListener('click',reset);
 document.addEventListener('keydown',e=>{
   if(!$('clModal').hidden){if(e.key==='Escape')closeCL();return;}
+  if(ageOpen()){if(e.key==='Escape'){e.preventDefault();closeAge(true);}return;} // menu keys handled on #ageMenu
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   const tag=(e.target.tagName||'').toLowerCase();
   const onPad=e.target===$('pad');
