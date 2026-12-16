@@ -7,8 +7,10 @@
 <meta name="claude:search" content="Respiratory rate counter: tap once per breath and the rate is calculated from the time between taps. Shows NEWS2 respiration-rate points for adults and WHO IMCI fast-breathing thresholds for children under 5, with a breath-by-breath chart and a session log.">
 <meta name="description" content="Tap once per breath; the respiratory rate is calculated from the time between taps.">
 <script>
-/* Optional font (Bedside UI kit): IBM Plex Sans; the system font is used when offline. */
-(function(){try{var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap';document.head.appendChild(l);}catch(e){}})();
+/* Optional fonts (Bedside UI kit): IBM Plex Sans + IBM Plex Sans Thai; the system font is used when offline. */
+(function(){try{var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap';document.head.appendChild(l);}catch(e){}
+/* language before first paint, so Thai readers never see an English flash */
+try{if(localStorage.getItem('rrc-lang')==='th')document.documentElement.lang='th';}catch(e){}})();
 </script>
 <style>
 /* Tokens follow the Bedside UI kit (slate neutrals, indigo focus, soft two-layer shadow); teal is this app's accent. */
@@ -19,7 +21,7 @@
   --s0:#059669;--s1:#ca8a04;--s2:#ea580c;--s3:#e11d48;
   --shadow:0 0 2px rgba(15,23,42,.10),0 1px 3px rgba(15,23,42,.10);
   --shadow-lg:0 0 2px rgba(15,23,42,.10),0 12px 32px rgba(15,23,42,.14);
-  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
+  --font:"IBM Plex Sans","IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --ease:cubic-bezier(.16,1,.3,1);
   color-scheme:light;
@@ -51,6 +53,10 @@ button:active:not(:disabled){filter:brightness(.94)}
 .zth{width:32px;height:32px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);box-shadow:var(--shadow);cursor:pointer}
 .zth:hover{color:var(--ink)}
 .zth svg{width:16px;height:16px;display:block}
+.langbtn{height:32px;flex:0 0 auto;padding:0 11px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);box-shadow:var(--shadow);font-size:13px;font-weight:600;cursor:pointer}
+.langbtn:hover{color:var(--ink)}
+/* one language at a time: bilingual blocks carry .l-en / .l-th */
+html:not([lang="th"]) .l-th,html[lang="th"] .l-en{display:none!important}
 
 /* hero: rate, score line, circle, stats, actions */
 .hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 8px}
@@ -75,8 +81,8 @@ button:active:not(:disabled){filter:brightness(.94)}
 .agebtn{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600;padding:5px 8px 5px 12px;min-height:32px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
 .agebtn svg{width:15px;height:15px;color:var(--ink-3);transition:transform .2s var(--ease)}
 .agebtn[aria-expanded="true"] svg{transform:rotate(180deg)}
-.agemenu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;width:240px;max-width:calc(100vw - 32px);margin:0;padding:4px;list-style:none;text-align:left;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-lg);animation:pop .16s var(--ease)}
-@keyframes pop{from{opacity:0;transform:translate(-50%,-4px)}to{opacity:1;transform:translate(-50%,0)}}
+.agemenu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:250px;max-width:calc(100vw - 32px);max-height:min(62vh,520px);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px;list-style:none;text-align:left;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-lg);animation:pop .16s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .agemenu[hidden]{display:none}
 .agemenu li{display:flex;flex-direction:column;padding:8px 10px 8px 30px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;position:relative}
 .agemenu li small{font-size:12px;font-weight:400;color:var(--ink-3)}
@@ -104,9 +110,11 @@ button:active:not(:disabled){filter:brightness(.94)}
 @keyframes ring{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(1.12)}}
 
 /* one quiet stats line; detail on tap */
-.statline{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 14px;min-height:34px;margin-top:6px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--ink-2);font-size:13.5px;cursor:pointer}
+.statline{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 14px;height:34px;margin-top:6px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--ink-2);font-size:13.5px;cursor:pointer}
 .statline:disabled{visibility:hidden}
-@media (max-width:360px){.statline{min-height:56px}}
+/* fixed height so the buttons below never move; two lines where the text may wrap (narrow screens, Thai) */
+html[lang="th"] .statline{height:56px}
+@media (max-width:360px){.statline{height:56px}}
 .statline:hover{background:var(--surface)}
 .statline b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .statline .k{color:var(--ink-3)}
@@ -159,14 +167,49 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--rule);vertical-align:top}
 th{font-size:12px;font-weight:600;color:var(--ink-3);border-top:0}
 td.sc{font-weight:700;white-space:nowrap}
+/* wide table scrolls inside its own box on phones; age column stays pinned */
+.tblwrap{overflow-x:auto;margin:4px 0 0;-webkit-overflow-scrolling:touch}
+.tblwrap table{font-size:12.5px;font-variant-numeric:tabular-nums}
+.tblwrap th,.tblwrap td{text-align:center;padding:6px 3px}
+.tblwrap th:first-child,.tblwrap td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);text-align:left;white-space:nowrap}
 .note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0}
 .card-b p{margin:0 0 8px}.card-b ul,.card-b ol{margin:0 0 8px;padding-left:18px}
 .card-b b{color:var(--ink)}
 .src li{margin-bottom:6px;overflow-wrap:anywhere}
 a{color:var(--acc)}
 
+/* focus mode button (outside the circle, in the box corner) */
+.focusbtn{position:absolute;right:-6px;bottom:-6px;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);box-shadow:var(--shadow);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.focusbtn:hover{color:var(--ink)}
+.focusbtn svg{width:17px;height:17px}
+
+/* focus mode: whole screen counts; dark, low glare in either theme */
+.focus{position:fixed;inset:0;z-index:70;background:#05080f;color:#cbd5e1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:72px 16px 40px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer;outline:none;animation:fade .2s var(--ease);transition:background-color .25s}
+.focus[hidden]{display:none}
+.focus.hit{background:#0b1424;transition:none}
+.focus .fx{position:absolute;top:14px;min-width:44px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #263449;background:#101a2b;color:#cbd5e1;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.focus .fx svg{width:18px;height:18px}
+.focus .fx:disabled{opacity:.35;cursor:default}
+.focus .fx:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}
+#fxUndo{left:14px}#fxExit{right:14px;padding:0}
+.frate{display:flex;align-items:baseline;gap:6px}
+.frate .n{font-size:min(26vw,16vh,120px);font-weight:700;line-height:1;letter-spacing:-.03em;color:#e2e8f0;font-variant-numeric:tabular-nums}
+.frate .n.blank{color:#334155}
+.frate .u{font-size:18px;font-weight:500;color:#94a3b8}
+.fscore{min-height:22px;font-size:15px;font-weight:600;color:#94a3b8}
+.fscore.s0{color:#34d399}.fscore.s1{color:#facc15}.fscore.s2{color:#fb923c}.fscore.s3{color:#fb7185}
+.fring{position:relative;width:min(64vw,40vh,300px);aspect-ratio:1;margin-top:8px}
+.fring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ftrack{stroke:#1e293b}.fbar{stroke:#2dd4bf;transition:stroke-dashoffset .25s linear,stroke .3s}.fbar.done{stroke:#34d399}
+.fc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.fc .c{font-size:min(16vw,64px);font-weight:700;line-height:1;color:#2dd4bf;font-variant-numeric:tabular-nums}
+.fc .l{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
+.fc .t{font:500 13px/1 var(--mono);color:#94a3b8;margin-top:8px}
+.fhint{margin:8px 0 0;font-size:13px;color:#94a3b8}
+
 /* toast + changelog modal */
-.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:50;text-align:center;box-shadow:var(--shadow-lg)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:80;text-align:center;box-shadow:var(--shadow-lg)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .zcl-back{position:fixed;inset:0;background:rgba(15,23,42,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60}
 .zcl-back[hidden]{display:none}
@@ -185,75 +228,83 @@ a{color:var(--acc)}
 <body>
 <div class="wrap">
   <header class="top">
-    <h1>Respiratory Rate Counter<button type="button" class="ver" id="verBtn" title="What's new"></button></h1>
+    <h1>Respiratory Rate Counter<button type="button" class="ver" id="verBtn" data-t-title="whatsNew"></button></h1>
+    <button type="button" class="langbtn" id="langBtn"></button>
     <button type="button" class="zth" id="soundBtn"></button>
     <button type="button" class="zth" id="themeBtn"></button>
   </header>
 
-  <main class="hero" aria-label="Counter">
-    <div class="rate" aria-live="polite"><span class="n blank" id="rrBig">—</span><span class="u">/min</span></div>
+  <main class="hero" data-t-aria="counter">
+    <div class="rate" aria-live="polite"><span class="n blank" id="rrBig">—</span><span class="u" data-t="perMin">/min</span></div>
 
     <div class="meta">
       <span class="agewrap">
-        <button type="button" class="agebtn" id="ageBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Age group" title="Age group (sets the score)"><span id="ageCur"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <ul class="agemenu" id="ageMenu" role="listbox" aria-label="Age group" hidden>
-          <li role="option" tabindex="-1" data-age="adult">Adult ≥16 y<small>NEWS2 points</small></li>
-          <li role="option" tabindex="-1" data-age="u2m">Infant &lt;2 mo<small>WHO fast breathing ≥60</small></li>
-          <li role="option" tabindex="-1" data-age="2to12m">2–12 mo<small>WHO fast breathing ≥50</small></li>
-          <li role="option" tabindex="-1" data-age="1to5y">1–5 y<small>WHO fast breathing ≥40</small></li>
-          <li role="option" tabindex="-1" data-age="5to16y">5–15 y<small>No score (N/A)</small></li>
+        <button type="button" class="agebtn" id="ageBtn" aria-haspopup="listbox" aria-expanded="false" data-t-title="ageTitle"><span id="ageCur"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="agemenu" id="ageMenu" role="listbox" data-t-aria="ageGroup" hidden>
+          <li role="option" tabindex="-1" data-age="adult"><span data-t="age_adult"></span><small data-t="ageNote_adult"></small></li>
+          <li role="option" tabindex="-1" data-age="u2m"><span data-t="age_u2m"></span><small data-t="ageNote_u2m"></small></li>
+          <li role="option" tabindex="-1" data-age="2to12m"><span data-t="age_2to12m"></span><small data-t="ageNote_2to12m"></small></li>
+          <li role="option" tabindex="-1" data-age="1to5y"><span data-t="age_1to5y"></span><small data-t="ageNote_1to5y"></small></li>
+          <li role="option" tabindex="-1" data-age="5to6y"><span data-t="age_5to6y"></span><small data-t="ageNote_5to6y"></small></li>
+          <li role="option" tabindex="-1" data-age="6to8y"><span data-t="age_6to8y"></span><small data-t="ageNote_fl"></small></li>
+          <li role="option" tabindex="-1" data-age="8to12y"><span data-t="age_8to12y"></span><small data-t="ageNote_fl"></small></li>
+          <li role="option" tabindex="-1" data-age="12to15y"><span data-t="age_12to15y"></span><small data-t="ageNote_fl"></small></li>
+          <li role="option" tabindex="-1" data-age="15y"><span data-t="age_15y"></span><small data-t="ageNote_15y"></small></li>
         </ul>
       </span>
       <span class="score na" id="score"><span id="scoreTxt"></span></span>
     </div>
-    <p class="msg" id="msg" aria-live="polite">Tap the circle at the start of each breath in</p>
+    <p class="msg" id="msg" aria-live="polite"></p>
 
     <div class="padbox">
       <svg class="prog" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="48" fill="none" stroke-width="1.5"/><circle class="bar" id="progBar" cx="50" cy="50" r="48" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59"/></svg>
-      <button type="button" class="pad" id="pad" aria-label="Tap for each breath"><span class="ring" id="ring"></span><span class="pc" id="padCount">0</span><span class="pl" id="padLbl">Tap each breath</span><span class="pt" id="padTime">0:00 / 1:00</span></button>
+      <button type="button" class="pad" id="pad" data-t-aria="padAria"><span class="ring" id="ring"></span><span class="pc" id="padCount">0</span><span class="pl" id="padLbl"></span><span class="pt" id="padTime">0:00 / 1:00</span></button>
+      <button type="button" class="focusbtn" id="focusBtn" data-t-aria="focusAria" data-t-title="focusTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
     </div>
 
-    <button type="button" class="statline" id="statBtn" aria-expanded="false" aria-controls="statMore" disabled><span><span class="k">Last 5</span> <b id="rrLast">—</b></span><span><span class="k">Variation</span> <b id="rrVar">—</b></span><span><span class="k">Longest</span> <b id="rrLong">—</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="statline" id="statBtn" aria-expanded="false" aria-controls="statMore" disabled><span><span class="k" data-t="last5"></span> <b id="rrLast">—</b></span><span><span class="k" data-t="variation"></span> <b id="rrVar">—</b></span><span><span class="k" data-t="longest"></span> <b id="rrLong">—</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 
     <div class="actions">
-      <button type="button" class="btn" id="undoBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
-      <button type="button" class="btn" id="resetBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
-      <button type="button" class="btn" id="saveBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save</button>
+      <button type="button" class="btn" id="undoBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span data-t="undo"></span></button>
+      <button type="button" class="btn" id="resetBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span data-t="reset"></span></button>
+      <button type="button" class="btn" id="saveBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span data-t="save"></span></button>
     </div>
-    <p class="hint">Keyboard: <kbd>Space</kbd> or <kbd>Enter</kbd> = breath · <kbd>Backspace</kbd> = undo · <kbd>Esc</kbd> = reset</p>
+    <p class="hint l-en">Keyboard: <kbd>Space</kbd> or <kbd>Enter</kbd> = breath · <kbd>Backspace</kbd> = undo · <kbd>Esc</kbd> = reset</p>
+    <p class="hint l-th">แป้นพิมพ์: <kbd>Space</kbd> หรือ <kbd>Enter</kbd> = หายใจ 1 ครั้ง · <kbd>Backspace</kbd> = ย้อนกลับ · <kbd>Esc</kbd> = เริ่มใหม่</p>
     <dl class="statmore" id="statMore" hidden>
-      <div><dt>Average</dt><dd id="dAvg">—</dd></div>
-      <div><dt>Last 5 breaths</dt><dd id="dLast">—</dd></div>
-      <div><dt>Interval variation</dt><dd id="dVar">—</dd></div>
-      <div><dt>Longest interval</dt><dd id="dLong">—</dd></div>
-      <div><dt>Since last tap</dt><dd id="sinceLast">—</dd></div>
+      <div><dt data-t="dAvg"></dt><dd id="dAvg">—</dd></div>
+      <div><dt data-t="dLast"></dt><dd id="dLast">—</dd></div>
+      <div><dt data-t="dVar"></dt><dd id="dVar">—</dd></div>
+      <div><dt data-t="dLong"></dt><dd id="dLong">—</dd></div>
+      <div><dt data-t="dSince"></dt><dd id="sinceLast">—</dd></div>
     </dl>
   </main>
 
   <div class="blocks">
   <section class="card k-blue" data-key="intervals">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">Breath-by-breath rate</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="card-h" aria-expanded="true"><span class="t" data-t="hChart"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
-      <div id="chartBox"><p class="empty">Bars appear after the second tap: one bar per breath, height = 60 ÷ that interval. The dashed line is the average.</p></div>
+      <div id="chartBox"></div>
       <p class="ivl" id="ivlList"></p>
     </div>
   </section>
 
   <section class="card k-violet" data-key="log">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">Saved counts (this session)</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="card-h" aria-expanded="true"><span class="t" data-t="hLog"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
       <ul class="log" id="log"></ul>
-      <p class="empty" id="logEmpty">No saved counts yet. Saved counts stay only until this page is closed.</p>
-      <div class="actions"><button type="button" class="btn sm" id="copyLogBtn" disabled>Copy all</button><button type="button" class="btn sm" id="clearLogBtn" disabled>Clear log</button></div>
+      <p class="empty" id="logEmpty" data-t="logEmpty"></p>
+      <div class="actions"><button type="button" class="btn sm" id="copyLogBtn" disabled data-t="copyAll"></button><button type="button" class="btn sm" id="clearLogBtn" disabled data-t="clearLog"></button></div>
     </div>
   </section>
 
   <section class="card k-amber" data-key="bands">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">Score bands used</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="card-h" aria-expanded="true"><span class="t" data-t="hBands"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
-      <p><b>Adults ≥16 y — NEWS2 respiration rate score</b> [1]</p>
+      <p class="l-en"><b>Adults ≥16 y — NEWS2 respiration rate score</b> [1]</p>
+      <p class="l-th"><b>ผู้ใหญ่อายุ ≥16 ปี — คะแนนอัตราการหายใจตาม NEWS2</b> [1]</p>
       <table>
-        <thead><tr><th>Breaths/min</th><th>NEWS2 points</th></tr></thead>
+        <thead><tr><th data-t="thBpm"></th><th data-t="thNews"></th></tr></thead>
         <tbody>
           <tr><td>≤8</td><td class="sc" style="color:var(--s3)">3</td></tr>
           <tr><td>9–11</td><td class="sc" style="color:var(--s1)">1</td></tr>
@@ -262,24 +313,43 @@ a{color:var(--acc)}
           <tr><td>≥25</td><td class="sc" style="color:var(--s3)">3</td></tr>
         </tbody>
       </table>
-      <p class="note">This is the respiration-rate part of NEWS2 only; the full score adds SpO₂, oxygen, BP, pulse, consciousness and temperature.</p>
-      <p style="margin-top:12px"><b>Children &lt;5 y — WHO IMCI fast breathing</b> [2]</p>
+      <p class="note l-en">This is the respiration-rate part of NEWS2 only; the full score adds SpO₂, oxygen, BP, pulse, consciousness and temperature.</p>
+      <p class="note l-th">เป็นเฉพาะส่วนอัตราการหายใจของ NEWS2 คะแนนเต็มยังรวม SpO₂, การให้ออกซิเจน, ความดันโลหิต, ชีพจร, ระดับความรู้สึกตัว และอุณหภูมิ</p>
+      <p class="l-en" style="margin-top:12px"><b>Children &lt;5 y — WHO IMCI fast breathing</b> [2]</p>
+      <p class="l-th" style="margin-top:12px"><b>เด็กอายุ &lt;5 ปี — เกณฑ์หายใจเร็ว (fast breathing) ตาม WHO IMCI</b> [2]</p>
       <table>
-        <thead><tr><th>Age</th><th>Fast breathing if</th></tr></thead>
+        <thead><tr><th data-t="thAge"></th><th data-t="thFast"></th></tr></thead>
         <tbody>
-          <tr><td>Under 2 months</td><td class="sc">≥60 /min</td></tr>
-          <tr><td>2–12 months</td><td class="sc">≥50 /min</td></tr>
-          <tr><td>12 months – 5 years</td><td class="sc">≥40 /min</td></tr>
+          <tr><td data-t="rowU2m"></td><td class="sc" data-t="ge60"></td></tr>
+          <tr><td data-t="row2to12m"></td><td class="sc" data-t="ge50"></td></tr>
+          <tr><td data-t="row1to5y"></td><td class="sc" data-t="ge40"></td></tr>
         </tbody>
       </table>
-      <p class="note">5–15 years: no threshold in this app's sources, so the score shows N/A. The interval-variation figure is shown as a number only; the app does not label it regular or irregular.</p>
+      <p class="l-en" style="margin-top:12px"><b>Children 5–15 y — normal respiratory rate centiles (Fleming 2011)</b> [3]</p>
+      <p class="l-th" style="margin-top:12px"><b>เด็กอายุ 5–15 ปี — เปอร์เซ็นไทล์ของอัตราการหายใจปกติ (Fleming 2011)</b> [3]</p>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th data-t="thAge"></th><th>1</th><th>10</th><th>25</th><th>50</th><th>75</th><th>90</th><th>99</th></tr></thead>
+          <tbody>
+            <tr><td data-t="row4to6"></td><td>17</td><td>20</td><td>21</td><td>23</td><td>25</td><td>27</td><td>29</td></tr>
+            <tr><td data-t="row6to8"></td><td>16</td><td>18</td><td>20</td><td>21</td><td>23</td><td>24</td><td>27</td></tr>
+            <tr><td data-t="row8to12"></td><td>14</td><td>16</td><td>18</td><td>19</td><td>21</td><td>22</td><td>25</td></tr>
+            <tr><td data-t="row12to15"></td><td>12</td><td>15</td><td>16</td><td>18</td><td>19</td><td>21</td><td>23</td></tr>
+            <tr><td data-t="row15to18"></td><td>11</td><td>13</td><td>15</td><td>16</td><td>18</td><td>19</td><td>22</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note l-en">Centiles of breaths/min in healthy children (Web Table 4 of the paper). The app uses the 4–6 y row for 5–6 y and the 15–18 y row for 15 y. The score line shows the centile band the rate falls in; colour shows only the distance from the median (red: below the 1st or at/above the 99th; amber: 1st–10th or 90th–99th). The paper sets no cut-off for "abnormal", so the app does not call a rate abnormal.</p>
+      <p class="note l-th">เปอร์เซ็นไทล์ของอัตราการหายใจ (ครั้ง/นาที) ในเด็กสุขภาพดี (Web Table 4 ของบทความ) แอปใช้แถว 4–6 ปีสำหรับอายุ 5–6 ปี และแถว 15–18 ปีสำหรับอายุ 15 ปี แถวคะแนนแสดงช่วงเปอร์เซ็นไทล์ที่อัตราอยู่ สีบอกเพียงระยะห่างจากค่ามัธยฐาน (แดง: ต่ำกว่าเปอร์เซ็นไทล์ 1 หรือตั้งแต่ 99 ขึ้นไป; ส้ม: 1–10 หรือ 90–99) บทความไม่ได้กำหนดเกณฑ์ “ผิดปกติ” แอปจึงไม่ตัดสินว่าอัตราผิดปกติ</p>
+      <p class="note l-en">The interval-variation figure is shown as a number only; the app does not label it regular or irregular.</p>
+      <p class="note l-th">ค่าความแปรปรวนของช่วงห่างแสดงเป็นตัวเลขเท่านั้น แอปไม่ได้ตัดสินว่าสม่ำเสมอหรือไม่สม่ำเสมอ</p>
     </div>
   </section>
 
   <section class="card k-green" data-key="how">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">How the rate is calculated</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="card-h" aria-expanded="true"><span class="t" data-t="hHow"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
-      <ul>
+      <ul class="l-en">
         <li>Tap the circle once per breath; the rate is worked out from the time between taps. Each tap marks the start of a breath, so N taps give N − 1 intervals.</li>
         <li><b>Rate</b> = 60 × (number of intervals) ÷ (seconds from first to last tap). This is the same as 60 ÷ the mean interval.</li>
         <li><b>Last 5</b> uses the last 5 intervals only, so it follows a change in rate faster.</li>
@@ -287,28 +357,56 @@ a{color:var(--acc)}
         <li>Taps under 0.2 s apart (faster than 300/min) and a second finger are ignored as double touches. A tap more than 60 s after the last one starts a new count.</li>
         <li>From 4 intervals on, an interval more than 1.7× or less than 0.6× the median is flagged amber as a possible missed or extra tap. This is the app's own data check, not a clinical criterion; irregular breathing also triggers it. Flagged intervals still count in the rate.</li>
         <li>The ring around the circle fills over 60 s from the first tap, and the score is marked provisional until the taps span a full minute. WHO IMCI asks for breaths to be counted over one full minute in children [2]; a short count from a few taps can be off by several breaths per minute.</li>
+        <li><b>Score by age:</b> NEWS2 points for adults ≥16 y [1], WHO IMCI fast breathing for children under 5 [2], and the Fleming 2011 centile band for 5–15 y [3].</li>
+        <li><b>Focus mode</b> (button in the corner of the circle) makes the whole screen the tap area, so your eyes can stay on the patient.</li>
         <li>Tap the same point of each breath (e.g. start of chest rise), and watch without telling the patient, as people change their breathing when they know it is being counted.</li>
+      </ul>
+      <ul class="l-th">
+        <li>แตะวงกลม 1 ครั้งต่อการหายใจ 1 ครั้ง แอปคำนวณอัตราจากเวลาระหว่างการแตะ การแตะแต่ละครั้งคือจุดเริ่มของการหายใจ ดังนั้นแตะ N ครั้งจะได้ N − 1 ช่วงห่าง</li>
+        <li><b>อัตรา</b> = 60 × (จำนวนช่วงห่าง) ÷ (วินาทีตั้งแต่แตะครั้งแรกถึงครั้งสุดท้าย) ซึ่งเท่ากับ 60 ÷ ค่าเฉลี่ยของช่วงห่าง</li>
+        <li><b>5 ครั้งล่าสุด</b> ใช้เฉพาะ 5 ช่วงห่างล่าสุด จึงตามการเปลี่ยนแปลงของอัตราได้เร็วกว่า</li>
+        <li><b>ความแปรปรวน</b> = ส่วนเบี่ยงเบนมาตรฐาน ÷ ค่าเฉลี่ยของช่วงห่าง (แสดงเมื่อมีตั้งแต่ 3 ช่วงขึ้นไป) แตะแถวตัวเลขใต้วงกลมเพื่อดูรายละเอียดทั้งหมด</li>
+        <li>การแตะที่ห่างกันน้อยกว่า 0.2 วินาที (เร็วกว่า 300 ครั้ง/นาที) และนิ้วที่สอง ถือเป็นการแตะซ้ำและไม่นับ ถ้าแตะห่างจากครั้งก่อนเกิน 60 วินาที จะเริ่มนับใหม่</li>
+        <li>เมื่อมีตั้งแต่ 4 ช่วงห่างขึ้นไป ช่วงที่ยาวกว่า 1.7 เท่า หรือสั้นกว่า 0.6 เท่าของค่ามัธยฐาน จะเป็นสีส้ม แปลว่าอาจแตะตกหล่นหรือแตะเกิน นี่เป็นการตรวจข้อมูลของแอปเอง ไม่ใช่เกณฑ์ทางคลินิก การหายใจไม่สม่ำเสมอก็ทำให้ขึ้นได้ และช่วงที่ถูกทำเครื่องหมายยังนับรวมในอัตรา</li>
+        <li>วงแหวนรอบวงกลมจะเต็มใน 60 วินาทีนับจากการแตะครั้งแรก และคะแนนจะเป็นค่าเบื้องต้นจนกว่าการแตะจะครอบคลุมครบ 1 นาที WHO IMCI ให้นับการหายใจในเด็กให้ครบ 1 นาทีเต็ม [2] การนับจากการแตะเพียงไม่กี่ครั้งอาจคลาดเคลื่อนได้หลายครั้งต่อนาที</li>
+        <li><b>คะแนนตามอายุ:</b> คะแนน NEWS2 สำหรับผู้ใหญ่ ≥16 ปี [1], เกณฑ์หายใจเร็วตาม WHO IMCI สำหรับเด็กอายุต่ำกว่า 5 ปี [2] และช่วงเปอร์เซ็นไทล์ตาม Fleming 2011 สำหรับอายุ 5–15 ปี [3]</li>
+        <li><b>โหมดโฟกัส</b> (ปุ่มที่มุมของวงกลม) ทำให้แตะได้ทั้งหน้าจอ สายตาจึงอยู่ที่ผู้ป่วยได้ตลอด</li>
+        <li>แตะที่จังหวะเดียวกันของทุกการหายใจ (เช่น เมื่ออกเริ่มยกขึ้น) และสังเกตโดยไม่บอกผู้ป่วย เพราะคนมักเปลี่ยนการหายใจเมื่อรู้ว่ากำลังถูกนับ</li>
       </ul>
     </div>
   </section>
 
   <section class="card k-red" data-key="sources">
-    <button type="button" class="card-h" aria-expanded="true"><span class="t">Sources</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="card-h" aria-expanded="true"><span class="t" data-t="hSources"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
       <ol class="src">
         <li>Royal College of Physicians. <i>National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS.</i> London: RCP, 2017. <a href="https://www.rcp.ac.uk/improving-care/resources/national-early-warning-score-news-2/" target="_blank" rel="noopener">rcp.ac.uk</a></li>
         <li>World Health Organization. <i>Integrated Management of Childhood Illness (IMCI) chart booklet.</i> Geneva: WHO, 2014. <a href="https://www.who.int/publications/m/item/integrated-management-of-childhood-illness---chart-booklet-(march-2014)" target="_blank" rel="noopener">who.int</a></li>
+        <li>Fleming S, Thompson M, Stevens R, et al. Normal ranges of heart rate and respiratory rate in children from birth to 18 years of age: a systematic review of observational studies. <i>Lancet</i> 2011;377:1011–8, Web Table 4. <a href="https://doi.org/10.1016/S0140-6736(10)62226-X" target="_blank" rel="noopener">doi:10.1016/S0140-6736(10)62226-X</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3789232/" target="_blank" rel="noopener">PMC3789232</a></li>
       </ol>
-      <p class="note">A teaching aid; it does not replace clinical judgement.</p>
+      <p class="note" data-t="teaching"></p>
     </div>
   </section>
   </div>
 </div>
 
+<!-- Focus mode: the whole screen is the tap area; only the two corner buttons do not count. -->
+<div class="focus" id="focus" role="dialog" aria-modal="true" data-t-aria="focusDialog" tabindex="-1" hidden>
+  <button type="button" class="fx" id="fxUndo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span data-t="undo"></span></button>
+  <button type="button" class="fx" id="fxExit" data-t-aria="exitFocus" data-t-title="exitFocusTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  <div class="frate" aria-live="polite"><span class="n" id="fRate">—</span><span class="u" data-t="perMin">/min</span></div>
+  <div class="fscore" id="fScore"></div>
+  <div class="fring">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ftrack" cx="50" cy="50" r="48" fill="none" stroke-width="1.5"/><circle class="fbar" id="fBar" cx="50" cy="50" r="48" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59"/></svg>
+    <div class="fc"><span class="c" id="fCount">0</span><span class="l" id="fLbl"></span><span class="t" id="fTime">0:00 / 1:00</span></div>
+  </div>
+  <p class="fhint" data-t="focusHint"></p>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 <div class="zcl-back" id="clModal" hidden>
   <div class="zcl-modal" role="dialog" aria-modal="true" aria-labelledby="clTitle">
-    <header><h2 id="clTitle">What's new</h2><button type="button" class="btn sm" data-close>Close</button></header>
+    <header><h2 id="clTitle" data-t="whatsNew"></h2><button type="button" class="btn sm" data-close data-t="close"></button></header>
     <div id="clBody"></div>
   </div>
 </div>
@@ -317,9 +415,106 @@ a{color:var(--acc)}
 'use strict';
 const $=id=>document.getElementById(id);
 
+/* ---------- language: English is the default; Thai is the second language.
+   Score and guideline names (NEWS2, WHO IMCI) stay in English in Thai mode. ---------- */
+const LANG_KEY='rrc-lang';
+let lang='en';try{if(localStorage.getItem(LANG_KEY)==='th')lang='th';}catch(e){}
+const I18N={
+en:{
+  counter:'Counter',whatsNew:"What's new",close:'Close',newH:'New',fixedH:'Fixed',perMin:'/min',
+  ageTitle:'Age group (sets the score)',ageGroup:'Age group',ageAria:a=>'Age group: '+a,
+  age_adult:'Adult ≥16 y',age_u2m:'Infant <2 mo',age_2to12m:'2–12 mo',age_1to5y:'1–5 y',age_5to6y:'5–6 y',age_6to8y:'6–8 y',age_8to12y:'8–12 y',age_12to15y:'12–15 y',age_15y:'15 y',
+  ageNote_adult:'NEWS2 points',ageNote_u2m:'WHO fast breathing ≥60',ageNote_2to12m:'WHO fast breathing ≥50',ageNote_1to5y:'WHO fast breathing ≥40',ageNote_fl:'Fleming 2011 centiles',ageNote_5to6y:'Fleming centiles (4–6 y row)',ageNote_15y:'Fleming centiles (15–18 y row)',
+  padAria:'Tap for each breath',padStart:'Tap each breath',padNext:'Next breath',padMany:'breaths',
+  focusAria:'Focus mode: the whole screen counts breaths',focusTitle:'Focus mode: tap anywhere on the screen',
+  focusDialog:'Focus mode: tap anywhere for each breath',focusHint:'Tap anywhere for each breath',exitFocus:'Exit focus mode',exitFocusTitle:'Exit focus mode (Esc)',
+  last5:'Last 5',variation:'Variation',longest:'Longest',undo:'Undo',reset:'Reset',save:'Save',
+  dAvg:'Average',dLast:'Last 5 breaths',dVar:'Interval variation',dLong:'Longest interval',dSince:'Since last tap',
+  hChart:'Breath-by-breath rate',hLog:'Saved counts (this session)',hBands:'Score bands used',hHow:'How the rate is calculated',hSources:'Sources',
+  logEmpty:'No saved counts yet. Saved counts stay only until this page is closed.',copyAll:'Copy all',clearLog:'Clear log',
+  thBpm:'Breaths/min',thNews:'NEWS2 points',thAge:'Age',thFast:'Fast breathing if',
+  rowU2m:'Under 2 months',row2to12m:'2–12 months',row1to5y:'12 months – 5 years',ge60:'≥60 /min',ge50:'≥50 /min',ge40:'≥40 /min',
+  teaching:'A teaching aid; it does not replace clinical judgement.',
+  msgStart:'Tap the circle at the start of each breath in',msgNext:'Tap again at the start of the next breath',
+  msgProv:'Provisional — count a full minute before scoring',provTitle:' — provisional: count a full minute before scoring',
+  check:f=>'⚠ Check: '+f,
+  longIv:n=>`${n} long interval${n>1?'s':''} (missed tap?)`,shortIv:n=>`${n} short interval${n>1?'s':''} (extra tap?)`,
+  wNorm:{low:'low',normal:'normal',high:'high'},wFull:{low:'low',normal:'normal range',high:'high'},
+  newsText:(p,w)=>`NEWS2 RR points: ${p} (${w})`,newsShort:(p,w)=>`NEWS2 ${p} · ${w}`,
+  centName:['1st','10th','25th','50th','75th','90th','99th'],
+  centShort:(i,n)=>i<0?`<1st centile`:i>=6?`≥99th centile`:`${n[i]}–${n[i+1]} centile`,
+  centText:(row,s)=>`Fleming 2011 centile for ${row}: ${s}`,
+  phCent:'Centile —',yrs:(a,b)=>`${a}–${b} y`,
+  row4to6:'4–6 y',row6to8:'6–8 y',row8to12:'8–12 y',row12to15:'12–15 y',row15to18:'15–18 y',
+  fastText:c=>`Fast breathing (WHO ≥${c}/min)`,fastShort:c=>`Fast breathing (≥${c})`,
+  notFastText:c=>`Not fast breathing (WHO threshold ${c}/min)`,notFastShort:c=>`Not fast (<${c})`,
+  phNews:'NEWS2 —',phWho:'WHO —',
+  sec:x=>x+' s',ivCount:n=>`${n} interval${n>1?'s':''}`,over:(a,b)=>`${a} over ${b}`,lastK:k=>`(last ${k})`,need3:'needs 3 intervals',nextNew:'next tap starts a new count',
+  chartEmpty:'Bars appear after the second tap: one bar per breath, height = 60 ÷ that interval. The dashed line is the average.',
+  chartAria:'Breath-by-breath rate chart',chartAxis:'breaths/min per interval',chartLast40:' (last 40)',
+  barTitle:(i,r)=>`Breath ${i}: ${r}/min`,barLong:' — long interval (missed tap?)',barShort:' — short interval (extra tap?)',
+  ivList:'Intervals (s): ',ivKey:'  (⚠ = amber bar: more than 1.7× or less than 0.6× the median interval)',
+  tSaved:'Saved — copy it from Saved counts',tCopied:'Copied',tCopyFail:'Copy failed',tNewCount:'More than 60 s since the last tap — new count started',
+  soundOn:'Sound on — tap to mute',soundOff:'Sound off — tap to turn on',toLight:'Switch to light mode',toDark:'Switch to dark mode',
+  langBtn:'ไทย',langAria:'เปลี่ยนเป็นภาษาไทย (Switch to Thai)',
+  sum:(o)=>`RR ${o.rr}/min (${o.n} breaths over ${o.span}${o.full?'':', under 1 min — provisional'}; last ${o.k}: ${o.last}/min${o.cv}${o.fl?'; check: '+o.fl:''}) — ${o.age}: ${o.score} — ${o.when}`,
+  sumCv:c=>'; interval variation ±'+c+'%'
+},
+th:{
+  counter:'ตัวนับ',whatsNew:'มีอะไรใหม่',close:'ปิด',newH:'ใหม่',fixedH:'แก้ไข',perMin:'/นาที',
+  ageTitle:'กลุ่มอายุ (ใช้เลือกเกณฑ์คะแนน)',ageGroup:'กลุ่มอายุ',ageAria:a=>'กลุ่มอายุ: '+a,
+  age_adult:'ผู้ใหญ่ ≥16 ปี',age_u2m:'ทารก <2 เดือน',age_2to12m:'2–12 เดือน',age_1to5y:'1–5 ปี',age_5to6y:'5–6 ปี',age_6to8y:'6–8 ปี',age_8to12y:'8–12 ปี',age_12to15y:'12–15 ปี',age_15y:'15 ปี',
+  ageNote_adult:'คะแนน NEWS2',ageNote_u2m:'WHO: หายใจเร็วถ้า ≥60',ageNote_2to12m:'WHO: หายใจเร็วถ้า ≥50',ageNote_1to5y:'WHO: หายใจเร็วถ้า ≥40',ageNote_fl:'เปอร์เซ็นไทล์ Fleming 2011',ageNote_5to6y:'เปอร์เซ็นไทล์ Fleming (แถว 4–6 ปี)',ageNote_15y:'เปอร์เซ็นไทล์ Fleming (แถว 15–18 ปี)',
+  padAria:'แตะทุกครั้งที่หายใจ',padStart:'แตะทุกครั้งที่หายใจ',padNext:'ครั้งถัดไป',padMany:'ครั้ง',
+  focusAria:'โหมดโฟกัส: แตะได้ทั้งหน้าจอ',focusTitle:'โหมดโฟกัส: แตะตรงไหนของหน้าจอก็ได้',
+  focusDialog:'โหมดโฟกัส: แตะตรงไหนก็ได้ทุกครั้งที่หายใจ',focusHint:'แตะตรงไหนก็ได้ทุกครั้งที่หายใจ',exitFocus:'ออกจากโหมดโฟกัส',exitFocusTitle:'ออกจากโหมดโฟกัส (Esc)',
+  last5:'ล่าสุด 5',variation:'แปรปรวน',longest:'ยาวสุด',undo:'ย้อนกลับ',reset:'เริ่มใหม่',save:'บันทึก',
+  dAvg:'ค่าเฉลี่ย',dLast:'5 ครั้งล่าสุด',dVar:'ความแปรปรวนของช่วงห่าง',dLong:'ช่วงห่างที่ยาวที่สุด',dSince:'ตั้งแต่แตะครั้งล่าสุด',
+  hChart:'อัตราการหายใจรายครั้ง',hLog:'ผลที่บันทึกไว้ (เฉพาะรอบนี้)',hBands:'เกณฑ์คะแนนที่ใช้',hHow:'วิธีคำนวณอัตรา',hSources:'แหล่งอ้างอิง',
+  logEmpty:'ยังไม่มีผลที่บันทึก ผลจะอยู่จนกว่าจะปิดหน้านี้',copyAll:'คัดลอกทั้งหมด',clearLog:'ล้างรายการ',
+  thBpm:'ครั้ง/นาที',thNews:'คะแนน NEWS2',thAge:'อายุ',thFast:'หายใจเร็ว ถ้า',
+  rowU2m:'น้อยกว่า 2 เดือน',row2to12m:'2–12 เดือน',row1to5y:'12 เดือน – 5 ปี',ge60:'≥60 /นาที',ge50:'≥50 /นาที',ge40:'≥40 /นาที',
+  teaching:'เป็นสื่อการสอน ไม่ได้ใช้แทนการตัดสินใจทางคลินิก',
+  msgStart:'แตะวงกลมเมื่อเริ่มหายใจเข้าแต่ละครั้ง',msgNext:'แตะอีกครั้งเมื่อเริ่มหายใจเข้าครั้งถัดไป',
+  msgProv:'ค่าเบื้องต้น — นับให้ครบ 1 นาทีก่อนให้คะแนน',provTitle:' — ค่าเบื้องต้น: นับให้ครบ 1 นาทีก่อนให้คะแนน',
+  check:f=>'⚠ ตรวจสอบ: '+f,
+  longIv:n=>`ช่วงห่างยาว ${n} ช่วง (แตะตกหล่น?)`,shortIv:n=>`ช่วงห่างสั้น ${n} ช่วง (แตะเกิน?)`,
+  wNorm:{low:'ต่ำ',normal:'ปกติ',high:'สูง'},wFull:{low:'ต่ำ',normal:'ช่วงปกติ',high:'สูง'},
+  newsText:(p,w)=>`คะแนนอัตราการหายใจ NEWS2: ${p} (${w})`,newsShort:(p,w)=>`NEWS2 ${p} · ${w}`,
+  centName:['1','10','25','50','75','90','99'],
+  centShort:(i,n)=>i<0?'ต่ำกว่าเปอร์เซ็นไทล์ 1':i>=6?'≥ เปอร์เซ็นไทล์ 99':`เปอร์เซ็นไทล์ ${n[i]}–${n[i+1]}`,
+  centText:(row,s)=>`เปอร์เซ็นไทล์ตาม Fleming 2011 (อายุ ${row}): ${s}`,
+  phCent:'เปอร์เซ็นไทล์ —',yrs:(a,b)=>`${a}–${b} ปี`,
+  row4to6:'4–6 ปี',row6to8:'6–8 ปี',row8to12:'8–12 ปี',row12to15:'12–15 ปี',row15to18:'15–18 ปี',
+  fastText:c=>`หายใจเร็ว (เกณฑ์ WHO ≥${c}/นาที)`,fastShort:c=>`หายใจเร็ว (≥${c})`,
+  notFastText:c=>`ไม่หายใจเร็ว (เกณฑ์ WHO ${c}/นาที)`,notFastShort:c=>`ไม่เร็ว (<${c})`,
+  phNews:'NEWS2 —',phWho:'WHO —',
+  sec:x=>x+' วิ',ivCount:n=>`${n} ช่วง`,over:(a,b)=>`${a} ใน ${b}`,lastK:k=>`(${k} ครั้งล่าสุด)`,need3:'ต้องมีอย่างน้อย 3 ช่วง',nextNew:'แตะครั้งถัดไปจะเริ่มนับใหม่',
+  chartEmpty:'แท่งกราฟจะขึ้นหลังการแตะครั้งที่ 2: แท่งละ 1 การหายใจ ความสูง = 60 ÷ ช่วงห่างนั้น เส้นประคือค่าเฉลี่ย',
+  chartAria:'กราฟอัตราการหายใจรายครั้ง',chartAxis:'ครั้ง/นาที ต่อช่วงห่าง',chartLast40:' (40 ช่วงล่าสุด)',
+  barTitle:(i,r)=>`ครั้งที่ ${i}: ${r}/นาที`,barLong:' — ช่วงห่างยาว (แตะตกหล่น?)',barShort:' — ช่วงห่างสั้น (แตะเกิน?)',
+  ivList:'ช่วงห่าง (วินาที): ',ivKey:'  (⚠ = แท่งสีส้ม: ยาวกว่า 1.7 เท่า หรือสั้นกว่า 0.6 เท่าของค่ามัธยฐาน)',
+  tSaved:'บันทึกแล้ว — คัดลอกได้ที่ “ผลที่บันทึกไว้”',tCopied:'คัดลอกแล้ว',tCopyFail:'คัดลอกไม่สำเร็จ',tNewCount:'แตะห่างจากครั้งก่อนเกิน 60 วินาที — เริ่มนับใหม่',
+  soundOn:'เปิดเสียงอยู่ — แตะเพื่อปิด',soundOff:'ปิดเสียงอยู่ — แตะเพื่อเปิด',toLight:'เปลี่ยนเป็นโหมดสว่าง',toDark:'เปลี่ยนเป็นโหมดมืด',
+  langBtn:'EN',langAria:'Switch to English (เปลี่ยนเป็นภาษาอังกฤษ)',
+  sum:(o)=>`RR ${o.rr}/นาที (${o.n} ครั้ง ใน ${o.span}${o.full?'':', ไม่ถึง 1 นาที — ค่าเบื้องต้น'}; ${o.k} ครั้งล่าสุด: ${o.last}/นาที${o.cv}${o.fl?'; ตรวจสอบ: '+o.fl:''}) — ${o.age}: ${o.score} — ${o.when}`,
+  sumCv:c=>'; ความแปรปรวนของช่วงห่าง ±'+c+'%'
+}};
+const t=(k,...a)=>{const v=(I18N[lang]&&I18N[lang][k]!==undefined)?I18N[lang][k]:I18N.en[k];return typeof v==='function'?v(...a):v;};
+function applyStatic(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=t(el.dataset.t);});
+  document.querySelectorAll('[data-t-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.tAria)));
+  document.querySelectorAll('[data-t-title]').forEach(el=>{el.title=t(el.dataset.tTitle);});
+  const b=$('langBtn');b.textContent=t('langBtn');b.setAttribute('aria-label',t('langAria'));b.title=t('langAria');b.lang=lang==='en'?'th':'en';
+}
+
 /* ---------- changelog ---------- */
 const changelogData=[
-  {version:'v1.3.1',date:'December 16, 2026',features:[
+  {version:'v1.6.0',date:'December 16, 2026',dateTh:'16 ธันวาคม 2569',features:[
+    'Children 5–15 y now get a score: the age menu offers 5–6, 6–8, 8–12, 12–15 and 15 y, and the score line shows the centile band of normal respiratory rate from Fleming et al., Lancet 2011 (Web Table 4), e.g. “90th–99th centile”. The table and source are under Score bands used; the paper sets no “abnormal” cut-off.',
+    'Thai language: the TH/EN button in the header switches the whole app; English stays the default and the app remembers your choice. Score and guideline names (NEWS2, WHO IMCI) stay in English.',
+    'Focus mode (button in the corner of the circle): the whole screen becomes the tap area, on a dark low-glare background, showing only the rate, score, breath count and the 60-second ring, so your eyes can stay on the patient. Undo and Exit sit in the top corners and never count; Esc or leaving full screen also exits.',
     'A soft tone sounds on every counted breath, and two gentle notes on the tap that completes the full minute; the speaker button next to the theme button mutes it, and the app remembers your choice. Ignored double touches make no sound.',
     'New minimal look: one calm screen with the rate, the score line, the tap circle and three buttons; the rest is folded below.',
     'The age group button now sits in the score line, next to the score it sets; a provisional score is underlined with dashes, and one message line below says “count a full minute” or warns of a possible missed or extra tap.',
@@ -327,25 +522,55 @@ const changelogData=[
     'A thin ring around the circle fills over 60 seconds (it replaces the progress bar), and the counted time shows inside the circle; it waits at 0:59 until a tap completes the minute.',
     'The four stat boxes are now one line (Last 5 · Variation · Longest); tap it for the full detail, including the time since the last tap.',
     'Softer design from the Bedside UI kit: IBM Plex Sans font (system font when offline), soft shadows, round soft buttons with icons, gentle fades; all motion is off when the phone asks for reduced motion.',
-    'Copy is now in the saved-counts log (“Copy all”); the keyboard hint shows on computers only.'],bugs:[]},
-  {version:'v1.1.2',date:'November 4, 2026',features:[
+    'Copy is now in the saved-counts log (“Copy all”); the keyboard hint shows on computers only.'],bugs:[],
+   th:{features:[
+    'เด็กอายุ 5–15 ปีมีคะแนนแล้ว: เมนูอายุมี 5–6, 6–8, 8–12, 12–15 และ 15 ปี และแถวคะแนนแสดงช่วงเปอร์เซ็นไทล์ของอัตราการหายใจปกติตาม Fleming และคณะ Lancet 2011 (Web Table 4) เช่น “เปอร์เซ็นไทล์ 90–99” ตารางและแหล่งอ้างอิงอยู่ใน “เกณฑ์คะแนนที่ใช้” บทความไม่ได้กำหนดเกณฑ์ “ผิดปกติ”',
+    'ภาษาไทย: ปุ่ม TH/EN ที่หัวหน้าจอเปลี่ยนภาษาทั้งแอป ภาษาอังกฤษยังเป็นค่าเริ่มต้น และแอปจะจำภาษาที่เลือกไว้ ชื่อคะแนนและแนวทาง (NEWS2, WHO IMCI) คงเป็นภาษาอังกฤษ',
+    'โหมดโฟกัส (ปุ่มที่มุมของวงกลม): แตะได้ทั้งหน้าจอ บนพื้นหลังสีเข้มที่ไม่แสบตา แสดงเพียงอัตรา คะแนน จำนวนครั้ง และวงแหวน 60 วินาที สายตาจึงอยู่ที่ผู้ป่วยได้ตลอด ปุ่มย้อนกลับและออกอยู่ที่มุมบน และไม่ถูกนับ กด Esc หรือออกจากโหมดเต็มจอก็ออกได้เช่นกัน',
+    'มีเสียงเบา ๆ ทุกครั้งที่นับการหายใจ และมีเสียง 2 โน้ตเมื่อแตะครบ 1 นาที ปุ่มลำโพงข้างปุ่มธีมใช้ปิดเสียง และแอปจะจำค่าที่เลือกไว้ การแตะซ้ำที่ไม่นับจะไม่มีเสียง',
+    'หน้าตาแบบมินิมอลใหม่: หน้าจอเดียวที่สงบ มีอัตรา แถวคะแนน วงกลมสำหรับแตะ และปุ่ม 3 ปุ่ม ส่วนที่เหลือพับเก็บไว้ด้านล่าง',
+    'ปุ่มกลุ่มอายุย้ายมาอยู่ในแถวคะแนน ข้างคะแนนที่ขึ้นกับอายุ คะแนนเบื้องต้นจะมีเส้นประขีดใต้ และมีบรรทัดข้อความเดียวด้านล่างบอกให้ “นับให้ครบ 1 นาที” หรือเตือนว่าอาจแตะตกหล่นหรือแตะเกิน',
+    'วงกลมและปุ่มต่าง ๆ อยู่กับที่ขณะนับ: คะแนน ข้อความ และแถวตัวเลข มีพื้นที่คงที่ และรายละเอียดทั้งหมดจะเปิดใต้ปุ่ม',
+    'วงแหวนบาง ๆ รอบวงกลมจะเต็มใน 60 วินาที (แทนแถบความคืบหน้าเดิม) และเวลาที่นับแสดงในวงกลม โดยจะรอที่ 0:59 จนกว่าการแตะจะครบ 1 นาที',
+    'กล่องตัวเลข 4 กล่องรวมเป็นแถวเดียว (5 ครั้งล่าสุด · ความแปรปรวน · ยาวสุด) แตะเพื่อดูรายละเอียดทั้งหมด รวมถึงเวลาตั้งแต่แตะครั้งล่าสุด',
+    'ดีไซน์นุ่มนวลขึ้นจาก Bedside UI kit: ฟอนต์ IBM Plex Sans (ใช้ฟอนต์ของเครื่องเมื่อออฟไลน์) เงานุ่ม ปุ่มกลมพร้อมไอคอน และการเฟดอย่างนุ่มนวล การเคลื่อนไหวทั้งหมดปิดเมื่อโทรศัพท์ตั้งค่าลดการเคลื่อนไหว',
+    'ปุ่มคัดลอกย้ายไปอยู่ในรายการผลที่บันทึก (“คัดลอกทั้งหมด”) และคำแนะนำแป้นพิมพ์แสดงเฉพาะบนคอมพิวเตอร์'],bugs:[]}},
+  {version:'v1.1.2',date:'November 4, 2026',dateTh:'4 พฤศจิกายน 2569',features:[
     'The counter is now the fixed main screen: always open, with no fold header.',
-    'Age group is now one button showing the current group; tap it to pick another from a popup list that also says which score each group uses.'],bugs:[]},
-  {version:'v1.1.0',date:'October 26, 2026',features:[
+    'Age group is now one button showing the current group; tap it to pick another from a popup list that also says which score each group uses.'],bugs:[],
+   th:{features:[
+    'ตัวนับเป็นหน้าจอหลักที่เปิดอยู่เสมอ ไม่มีหัวข้อให้พับเก็บ',
+    'กลุ่มอายุเป็นปุ่มเดียวที่แสดงกลุ่มปัจจุบัน แตะเพื่อเลือกกลุ่มอื่นจากรายการป๊อปอัป ซึ่งบอกด้วยว่าแต่ละกลุ่มใช้คะแนนใด'],bugs:[]}},
+  {version:'v1.1.0',date:'October 26, 2026',dateTh:'26 ตุลาคม 2569',features:[
     'The score is marked provisional (dashed outline, “Count a full minute before scoring”) until taps span a full minute; copied and saved results say so too.',
     'Possible missed or extra taps are flagged: an interval more than 1.7× or less than 0.6× the median turns its bar amber and shows a warning. The rate itself is not changed.',
     'The screen stays on while you are counting (phones and browsers that support it) and may sleep again after Reset or 60 s without a tap.'],bugs:[
-    'An accidental double touch or a second finger counted as an extra breath and could show a rate in the thousands; taps under 0.2 s apart and second fingers are now ignored.']},
-  {version:'v1.0.0',date:'October 19, 2026',features:[
+    'An accidental double touch or a second finger counted as an extra breath and could show a rate in the thousands; taps under 0.2 s apart and second fingers are now ignored.'],
+   th:{features:[
+    'คะแนนจะเป็นค่าเบื้องต้น (“นับให้ครบ 1 นาทีก่อนให้คะแนน”) จนกว่าการแตะจะครอบคลุมครบ 1 นาที ผลที่คัดลอกและบันทึกก็ระบุไว้เช่นกัน',
+    'เตือนเมื่ออาจแตะตกหล่นหรือแตะเกิน: ช่วงห่างที่ยาวกว่า 1.7 เท่า หรือสั้นกว่า 0.6 เท่าของค่ามัธยฐาน จะเป็นแท่งสีส้มพร้อมคำเตือน โดยไม่เปลี่ยนค่าอัตรา',
+    'หน้าจอจะเปิดค้างไว้ขณะนับ (โทรศัพท์และเบราว์เซอร์ที่รองรับ) และกลับไปพักหน้าจอได้หลังกดเริ่มใหม่ หรือไม่แตะนาน 60 วินาที'],bugs:[
+    'การแตะซ้ำโดยไม่ตั้งใจหรือนิ้วที่สองเคยถูกนับเป็นการหายใจ ทำให้อัตราขึ้นเป็นหลักพันได้ ตอนนี้การแตะที่ห่างกันน้อยกว่า 0.2 วินาทีและนิ้วที่สองจะไม่ถูกนับ']}},
+  {version:'v1.0.0',date:'October 19, 2026',dateTh:'19 ตุลาคม 2569',features:[
     'Tap once per breath; the respiratory rate is calculated from the time between taps (average of all breaths and of the last 5).',
     'Live readout with interval variation, time since last tap, longest interval and a 60-second progress bar.',
     'Breath-by-breath bar chart, undo last tap, reset, copy, and a session log of saved counts.',
     'NEWS2 respiration-rate points for adults and WHO IMCI fast-breathing thresholds for children under 5, with sources.',
-    'Keyboard shortcuts, vibration on tap (phones that support it), colour-coded foldable blocks, sun/moon theme, phone layout.'],bugs:[]}
+    'Keyboard shortcuts, vibration on tap (phones that support it), colour-coded foldable blocks, sun/moon theme, phone layout.'],bugs:[],
+   th:{features:[
+    'แตะ 1 ครั้งต่อการหายใจ 1 ครั้ง แอปคำนวณอัตราการหายใจจากเวลาระหว่างการแตะ (ค่าเฉลี่ยของทุกครั้ง และของ 5 ครั้งล่าสุด)',
+    'แสดงผลทันทีพร้อมความแปรปรวนของช่วงห่าง เวลาตั้งแต่แตะครั้งล่าสุด ช่วงห่างที่ยาวที่สุด และแถบความคืบหน้า 60 วินาที',
+    'กราฟแท่งรายครั้ง ปุ่มย้อนกลับ เริ่มใหม่ คัดลอก และรายการผลที่บันทึกในรอบนี้',
+    'คะแนนอัตราการหายใจตาม NEWS2 สำหรับผู้ใหญ่ และเกณฑ์หายใจเร็วตาม WHO IMCI สำหรับเด็กอายุต่ำกว่า 5 ปี พร้อมแหล่งอ้างอิง',
+    'ปุ่มลัดแป้นพิมพ์ สั่นเมื่อแตะ (โทรศัพท์ที่รองรับ) กล่องเนื้อหาแยกสีที่พับเก็บได้ ธีมดวงอาทิตย์/ดวงจันทร์ และรองรับหน้าจอโทรศัพท์'],bugs:[]}}
 ];
 $('verBtn').textContent=changelogData[0].version;
 let clBack=null;
-function openCL(){clBack=document.activeElement;$('clBody').innerHTML=changelogData.map(l=>`<div class="cl-item"><h3>${l.version}<span>${l.date}</span></h3>${l.features.length?'<h5>New</h5><ul>'+l.features.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}${l.bugs.length?'<h5>Fixed</h5><ul>'+l.bugs.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}</div>`).join('');$('clModal').hidden=false;document.body.style.overflow='hidden';try{$('clModal').querySelector('[data-close]').focus();}catch(e){}}
+function clHtml(){
+  return changelogData.map(l=>{const L=lang==='th'&&l.th?l.th:l,d=lang==='th'&&l.dateTh?l.dateTh:l.date;
+    return `<div class="cl-item"><h3>${l.version}<span>${d}</span></h3>${L.features.length?'<h5>'+t('newH')+'</h5><ul>'+L.features.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}${L.bugs.length?'<h5>'+t('fixedH')+'</h5><ul>'+L.bugs.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}</div>`;}).join('');
+}
+function openCL(){clBack=document.activeElement;$('clBody').innerHTML=clHtml();$('clModal').hidden=false;document.body.style.overflow='hidden';try{$('clModal').querySelector('[data-close]').focus();}catch(e){}}
 function closeCL(){$('clModal').hidden=true;document.body.style.overflow='';try{clBack&&clBack.focus();}catch(e){}}
 $('verBtn').addEventListener('click',openCL);
 $('clModal').addEventListener('click',e=>{if(e.target.id==='clModal'||e.target.closest('[data-close]'))closeCL();});
@@ -373,7 +598,7 @@ function clickSound(done){
 }
 const SPK_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const SPK_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
-function paintSound(){const b=$('soundBtn');b.innerHTML=soundOn?SPK_ON:SPK_OFF;b.setAttribute('aria-pressed',soundOn);const l=soundOn?'Sound on — tap to mute':'Sound off — tap to turn on';b.setAttribute('aria-label',l);b.title=l;}
+function paintSound(){const b=$('soundBtn');b.innerHTML=soundOn?SPK_ON:SPK_OFF;b.setAttribute('aria-pressed',soundOn);const l=t(soundOn?'soundOn':'soundOff');b.setAttribute('aria-label',l);b.title=l;}
 $('soundBtn').addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem(SOUND_KEY,soundOn?'on':'off');}catch(e){}paintSound();if(soundOn)clickSound();});
 paintSound();
 
@@ -383,7 +608,7 @@ const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 const mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
 const curTheme=()=>{const a=root.getAttribute('data-theme');if(a==='light'||a==='dark')return a;return mq&&mq.matches?'dark':'light';};
-function paintTheme(){const d=curTheme()==='dark',b=$('themeBtn');b.innerHTML=d?SUN:MOON;const l=d?'Switch to light mode':'Switch to dark mode';b.setAttribute('aria-label',l);b.title=l;}
+function paintTheme(){const d=curTheme()==='dark',b=$('themeBtn');b.innerHTML=d?SUN:MOON;const l=t(d?'toLight':'toDark');b.setAttribute('aria-label',l);b.title=l;}
 function setTheme(v){root.setAttribute('data-theme',v);paintTheme();try{localStorage.setItem('rrc-theme',v);}catch(e){}}
 $('themeBtn').addEventListener('click',()=>setTheme(curTheme()==='dark'?'light':'dark'));
 if(mq){if(mq.addEventListener)mq.addEventListener('change',paintTheme);else if(mq.addListener)mq.addListener(paintTheme);}
@@ -404,12 +629,29 @@ document.querySelectorAll('.card[data-key]').forEach(c=>{
 /* ---------- age group ---------- */
 const AGE_KEY='rrc-age';
 let age='adult';try{const a=localStorage.getItem(AGE_KEY);if(a)age=a;}catch(e){}
-const AGES={adult:'Adult ≥16 y',u2m:'Infant <2 mo','2to12m':'2–12 mo','1to5y':'1–5 y','5to16y':'5–15 y'};
-if(!AGES[age])age='adult';
+const AGE_IDS=['adult','u2m','2to12m','1to5y','5to6y','6to8y','8to12y','12to15y','15y'];
+/* [3] Fleming S, et al. Lancet 2011;377:1011-8, Web Table 4: respiratory rate centiles (breaths/min)
+   1st, 10th, 25th, 50th, 75th, 90th, 99th. Read from the PDF text layer on 2026-12-16 (copy in rr-counter-docs).
+   5–6 y uses the paper's 4–6 y row and 15 y its 15–18 y row; the paper sets no "abnormal" cut-off. */
+const FLEMING={
+  '5to6y':  {row:[4,6],  c:[17,20,21,23,25,27,29]},
+  '6to8y':  {row:[6,8],  c:[16,18,20,21,23,24,27]},
+  '8to12y': {row:[8,12], c:[14,16,18,19,21,22,25]},
+  '12to15y':{row:[12,15],c:[12,15,16,18,19,21,23]},
+  '15y':    {row:[15,18],c:[11,13,15,16,18,19,22]}
+};
+// band index: -1 below the 1st centile, 0..5 = at/above centile i and below centile i+1, 6 = at/above the 99th
+function centBand(rr,c){if(rr<c[0])return -1;if(rr>=c[6])return 6;let i=0;while(i<5&&rr>=c[i+1])i++;return i;}
+const ageName=a=>t('age_'+a);
+if(!AGE_IDS.includes(age))age='adult';
 const ageOpts=[...document.querySelectorAll('#ageMenu [data-age]')];
-function paintAge(){$('ageCur').textContent=AGES[age];$('ageBtn').setAttribute('aria-label','Age group: '+AGES[age]);ageOpts.forEach(o=>o.setAttribute('aria-selected',o.dataset.age===age));}
+function paintAge(){$('ageCur').textContent=ageName(age);$('ageBtn').setAttribute('aria-label',t('ageAria',ageName(age)));ageOpts.forEach(o=>o.setAttribute('aria-selected',o.dataset.age===age));}
 const ageOpen=()=>!$('ageMenu').hidden;
-function openAge(){$('ageMenu').hidden=false;$('ageBtn').setAttribute('aria-expanded','true');(ageOpts.find(o=>o.dataset.age===age)||ageOpts[0]).focus();}
+function openAge(){
+  const m=$('ageMenu');m.style.left='0px';m.hidden=false;$('ageBtn').setAttribute('aria-expanded','true');
+  // keep the menu inside the screen with a 16 px margin, whatever the button width
+  const r=m.getBoundingClientRect(),vw=document.documentElement.clientWidth;
+  const shift=r.right>vw-16?vw-16-r.right:r.left<16?16-r.left:0;if(shift)m.style.left=shift+'px';(ageOpts.find(o=>o.dataset.age===age)||ageOpts[0]).focus();}
 function closeAge(refocus){$('ageMenu').hidden=true;$('ageBtn').setAttribute('aria-expanded','false');if(refocus)$('ageBtn').focus();}
 function pickAge(a){age=a;try{localStorage.setItem(AGE_KEY,age);}catch(e){}paintAge();render();closeAge(true);}
 $('ageBtn').addEventListener('click',()=>ageOpen()?closeAge(false):openAge());
@@ -429,13 +671,18 @@ paintAge();
 function scoreFor(rr){
   if(age==='adult'){
     const p=rr<=8?3:rr<=11?1:rr<=20?0:rr<=24?2:3;
-    const word=rr<=11?'low':rr<=20?'normal range':'high';
-    return {cls:'s'+p,text:`NEWS2 RR points: ${p} (${word})`,short:`NEWS2 ${p} · ${word==='normal range'?'normal':word}`};
+    const w=rr<=11?'low':rr<=20?'normal':'high';
+    return {cls:'s'+p,text:t('newsText',p,t('wFull')[w]),short:t('newsShort',p,t('wNorm')[w])};
+  }
+  const fl=FLEMING[age];
+  if(fl){
+    // colour shows distance from the median only: outside the 1st–99th green-amber-red; it is not a diagnosis
+    const b=centBand(rr,fl.c),short=t('centShort',b,t('centName'));
+    return {cls:b<0||b>=6?'s3':b===0||b===5?'s1':'s0',text:t('centText',t('yrs',fl.row[0],fl.row[1]),short),short};
   }
   const cut={u2m:60,'2to12m':50,'1to5y':40}[age];
-  if(!cut)return {cls:'na',text:'Score N/A for 5–15 y (no threshold in sources)',short:'No score (N/A)'};
-  return rr>=cut?{cls:'s3',text:`Fast breathing (WHO ≥${cut}/min)`,short:`Fast breathing (≥${cut})`}
-                :{cls:'s0',text:`Not fast breathing (WHO threshold ${cut}/min)`,short:`Not fast (<${cut})`};
+  return rr>=cut?{cls:'s3',text:t('fastText',cut),short:t('fastShort',cut)}
+                :{cls:'s0',text:t('notFastText',cut),short:t('notFastShort',cut)};
 }
 
 /* ---------- counting ---------- */
@@ -468,8 +715,8 @@ function stats(){
 function flagNote(s){
   if(!s||!(s.nLong+s.nShort))return '';
   const p=[];
-  if(s.nLong)p.push(`${s.nLong} long interval${s.nLong>1?'s':''} (missed tap?)`);
-  if(s.nShort)p.push(`${s.nShort} short interval${s.nShort>1?'s':''} (extra tap?)`);
+  if(s.nLong)p.push(t('longIv',s.nLong));
+  if(s.nShort)p.push(t('shortIv',s.nShort));
   return p.join(', ');
 }
 
@@ -482,21 +729,21 @@ async function wakeOn(){
 function wakeOff(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}}
 const counting=()=>taps.length>0&&now()-taps[taps.length-1]<=NEW_COUNT_GAP;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&counting())wakeOn();});
-const fmtS=ms=>(ms/1000).toFixed(1)+' s';
+const fmtS=ms=>t('sec',(ms/1000).toFixed(1));
 const fmtClock=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 const r1=x=>Math.round(x*10)/10;
 
 function tap(){
-  const t=now();
-  if(taps.length&&t-taps[taps.length-1]<MIN_GAP)return;
-  if(taps.length&&t-taps[taps.length-1]>NEW_COUNT_GAP){taps=[];toast('More than 60 s since the last tap — new count started');}
+  const ts=now();
+  if(taps.length&&ts-taps[taps.length-1]<MIN_GAP)return;
+  if(taps.length&&ts-taps[taps.length-1]>NEW_COUNT_GAP){taps=[];toast(t('tNewCount'));}
   if(!taps.length)wallStart=new Date();
-  taps.push(t);
+  taps.push(ts);
   wakeOn();
   const ring=$('ring');ring.classList.remove('go');void ring.offsetWidth;ring.classList.add('go');
   const pad=$('pad');pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),110);
   try{navigator.vibrate&&navigator.vibrate(18);}catch(e){}
-  clickSound(taps.length>1&&t-taps[0]>=FULL_MIN&&taps[taps.length-2]-taps[0]<FULL_MIN);
+  clickSound(taps.length>1&&ts-taps[0]>=FULL_MIN&&taps[taps.length-2]-taps[0]<FULL_MIN);
   render();
 }
 function undo(){if(!taps.length)return;taps.pop();if(!taps.length)wallStart=null;render();}
@@ -504,9 +751,8 @@ function reset(){taps=[];wallStart=null;wakeOff();render();}
 
 function summary(s){
   const sc=scoreFor(Math.round(s.avg));
-  const when=wallStart?wallStart.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
-  const fl=flagNote(s);
-  return `RR ${Math.round(s.avg)}/min (${s.n} breaths over ${fmtS(s.span)}${s.full?'':', under 1 min — provisional'}; last ${s.k}: ${Math.round(s.last)}/min${s.cv!=null?'; interval variation ±'+Math.round(s.cv*100)+'%':''}${fl?'; check: '+fl:''}) — ${AGES[age]}: ${sc.text} — ${when}`;
+  const when=wallStart?wallStart.toLocaleString(lang==='th'?'th-TH':undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return t('sum',{rr:Math.round(s.avg),n:s.n,span:fmtS(s.span),full:s.full,k:s.k,last:Math.round(s.last),cv:s.cv!=null?t('sumCv',Math.round(s.cv*100)):'',fl:flagNote(s),age:ageName(age),score:sc.text,when});
 }
 
 function setNum(el,v){if(el.textContent===String(v))return;el.textContent=v;el.classList.remove('tick');void el.offsetWidth;el.classList.add('tick');}
@@ -514,30 +760,34 @@ function setNum(el,v){if(el.textContent===String(v))return;el.textContent=v;el.c
 function render(){
   const s=stats(),n=taps.length;
   $('padCount').textContent=n;
-  $('padLbl').textContent=n===0?'Tap each breath':n===1?'Next breath':'breaths';
+  $('padLbl').textContent=t(n===0?'padStart':n===1?'padNext':'padMany');
   $('undoBtn').disabled=!n;$('resetBtn').disabled=!n;$('saveBtn').disabled=!s;
   // Every slot above the circle keeps its size in every state, so the circle and the buttons never move.
   $('statBtn').disabled=!s;if(!s){$('statMore').hidden=true;$('statBtn').setAttribute('aria-expanded','false');}
   const msg=$('msg'),score=$('score');
   if(!s){
     setNum($('rrBig'),'—');$('rrBig').classList.add('blank');
-    msg.className='msg';msg.textContent=n?'Tap again at the start of the next breath':'Tap the circle at the start of each breath in';
-    score.className='score na';$('scoreTxt').textContent=age==='adult'?'NEWS2 —':age==='5to16y'?'No score (N/A)':'WHO —';score.title='';
+    msg.className='msg';msg.textContent=t(n?'msgNext':'msgStart');
+    score.className='score na';$('scoreTxt').textContent=age==='adult'?t('phNews'):FLEMING[age]?t('phCent'):t('phWho');score.title='';
     ['rrLast','rrVar','rrLong','dAvg','dLast','dVar','dLong'].forEach(id=>$(id).textContent='—');
   }else{
     setNum($('rrBig'),Math.round(s.avg));$('rrBig').classList.remove('blank');
     const sc=scoreFor(Math.round(s.avg)),fl=flagNote(s);
     score.className='score '+sc.cls+(s.full?'':' prov');$('scoreTxt').textContent=sc.short;
-    score.title=sc.text+(s.full?'':' — provisional: count a full minute before scoring');
+    score.title=sc.text+(s.full?'':t('provTitle'));
     msg.className='msg'+(fl?' warn':'');
-    msg.textContent=fl?`⚠ Check: ${fl}`:s.full?'':'Provisional — count a full minute before scoring';
-    const lastTxt=`${Math.round(s.last)}/min`,varTxt=s.cv==null?'—':`±${Math.round(s.cv*100)}%`,longTxt=`${(s.longest/1000).toFixed(1)} s`;
+    msg.textContent=fl?t('check',fl):s.full?'':t('msgProv');
+    const lastTxt=Math.round(s.last)+t('perMin'),varTxt=s.cv==null?'—':`±${Math.round(s.cv*100)}%`,longTxt=fmtS(s.longest);
     $('rrLast').textContent=lastTxt;$('rrVar').textContent=varTxt;$('rrLong').textContent=longTxt;
-    $('dAvg').textContent=`${r1(s.avg)}/min · ${s.iv.length} interval${s.iv.length>1?'s':''} over ${fmtS(s.span)}`;
-    $('dLast').textContent=`${lastTxt} (last ${s.k})`;
-    $('dVar').textContent=s.cv==null?'needs 3 intervals':varTxt;
+    $('dAvg').textContent=`${r1(s.avg)}${t('perMin')} · ${t('over',t('ivCount',s.iv.length),fmtS(s.span))}`;
+    $('dLast').textContent=`${lastTxt} ${t('lastK',s.k)}`;
+    $('dVar').textContent=s.cv==null?t('need3'):varTxt;
     $('dLong').textContent=longTxt;
   }
+  // focus mode mirrors the rate, score and count
+  setNum($('fRate'),$('rrBig').textContent);$('fRate').classList.toggle('blank',!s);
+  $('fScore').className='fscore '+(s?score.className.replace('score','').trim():'');$('fScore').textContent=s?$('scoreTxt').textContent:'';
+  $('fCount').textContent=n;$('fLbl').textContent=$('padLbl').textContent;$('fxUndo').disabled=!n;
   renderChart(s);
   tick();
 }
@@ -545,24 +795,26 @@ function render(){
 const RING_C=2*Math.PI*48; // circumference of the 60-second ring (r = 48 in its viewBox)
 function tick(){
   const n=taps.length,bar=$('progBar');
-  if(!n){$('sinceLast').textContent='—';bar.style.strokeDashoffset=RING_C;bar.classList.remove('done');$('padTime').textContent='0:00 / 1:00';return;}
-  const t=now(),since=t-taps[n-1];
+  if(!n){$('sinceLast').textContent='—';bar.style.strokeDashoffset=RING_C;bar.classList.remove('done');$('padTime').textContent='0:00 / 1:00';mirrorRing();return;}
+  const ts=now(),since=ts-taps[n-1];
   if(since>NEW_COUNT_GAP)wakeOff();
-  $('sinceLast').textContent=since>NEW_COUNT_GAP?'next tap starts a new count':`${(since/1000).toFixed(1)} s`;
+  $('sinceLast').textContent=since>NEW_COUNT_GAP?t('nextNew'):fmtS(since);
   const span=taps[n-1]-taps[0];
-  const el=Math.min(t-taps[0],since>NEW_COUNT_GAP?span:Infinity);
+  const el=Math.min(ts-taps[0],since>NEW_COUNT_GAP?span:Infinity);
   bar.style.strokeDashoffset=RING_C*(1-Math.min(1,el/FULL_MIN));
   bar.classList.toggle('done',span>=FULL_MIN);
   // the minute counts as done only when a tap lands at or after 60 s, so the clock waits at 1:00 for that tap
   $('padTime').textContent=span>=FULL_MIN?`${fmtClock(span)} ✓`:`${fmtClock(Math.min(el,FULL_MIN-1))} / 1:00`;
+  mirrorRing();
 }
+function mirrorRing(){const b=$('progBar'),f=$('fBar');f.style.strokeDashoffset=b.style.strokeDashoffset;f.classList.toggle('done',b.classList.contains('done'));$('fTime').textContent=$('padTime').textContent;}
 setInterval(()=>{if(taps.length)tick();},200);
 
 $('statBtn').addEventListener('click',()=>{const o=$('statMore').hidden;$('statMore').hidden=!o;$('statBtn').setAttribute('aria-expanded',o);});
 
 function renderChart(s){
   const box=$('chartBox');
-  if(!s){box.innerHTML='<p class="empty">Bars appear after the second tap: one bar per breath, height = 60 ÷ that interval. The dashed line is the average.</p>';$('ivlList').textContent='';return;}
+  if(!s){box.innerHTML=`<p class="empty">${t('chartEmpty')}</p>`;$('ivlList').textContent='';return;}
   const rates=s.iv.map(x=>60000/x).slice(-40),fl=s.flags.slice(-40);
   const W=600,H=180,L=34,R=8,T=10,B=22;
   const top=Math.max(30,Math.ceil(Math.max(...rates,s.avg)/10)*10);
@@ -570,10 +822,10 @@ function renderChart(s){
   const bw=(W-L-R)/rates.length;
   let g='';
   for(let v=0;v<=top;v+=top>60?20:10)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
-  const bars=rates.map((r,i)=>{const x=L+i*bw+bw*.15,h=y(0)-y(r);return `<rect x="${x.toFixed(1)}" y="${y(r).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fl[i]?'var(--k-amber)':'var(--k-blue)'}" opacity=".75"><title>Breath ${s.iv.length-rates.length+i+1}: ${r.toFixed(1)}/min${fl[i]==='long'?' — long interval (missed tap?)':fl[i]==='short'?' — short interval (extra tap?)':''}</title></rect>`;}).join('');
+  const bars=rates.map((r,i)=>{const x=L+i*bw+bw*.15,h=y(0)-y(r);return `<rect x="${x.toFixed(1)}" y="${y(r).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fl[i]?'var(--k-amber)':'var(--k-blue)'}" opacity=".75"><title>${t('barTitle',s.iv.length-rates.length+i+1,r.toFixed(1))}${fl[i]==='long'?t('barLong'):fl[i]==='short'?t('barShort'):''}</title></rect>`;}).join('');
   const avgLine=`<line x1="${L}" x2="${W-R}" y1="${y(s.avg)}" y2="${y(s.avg)}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 4"/>`;
-  box.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Breath-by-breath rate chart">${g}${bars}${avgLine}<text x="${L}" y="${H-5}">breaths/min per interval${rates.length<s.iv.length?' (last 40)':''}</text></svg>`;
-  $('ivlList').textContent='Intervals (s): '+s.iv.map((x,i)=>(x/1000).toFixed(1)+(s.flags[i]?'⚠':'')).join(' · ')+(s.nLong+s.nShort?'  (⚠ = amber bar: more than 1.7× or less than 0.6× the median interval)':'');
+  box.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('chartAria')}">${g}${bars}${avgLine}<text x="${L}" y="${H-5}">${t('chartAxis')}${rates.length<s.iv.length?t('chartLast40'):''}</text></svg>`;
+  $('ivlList').textContent=t('ivList')+s.iv.map((x,i)=>(x/1000).toFixed(1)+(s.flags[i]?'⚠':'')).join(' · ')+(s.nLong+s.nShort?t('ivKey'):'');
 }
 
 /* ---------- log ---------- */
@@ -582,16 +834,16 @@ function renderLog(){
   $('log').innerHTML=log.map(e=>`<li><span class="lt">${e.time}</span><span class="lx">${e.text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span></li>`).join('');
   $('logEmpty').hidden=log.length>0;$('copyLogBtn').disabled=!log.length;$('clearLogBtn').disabled=!log.length;
 }
-$('saveBtn').addEventListener('click',()=>{const s=stats();if(!s)return;log.unshift({time:new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),text:summary(s)});renderLog();toast('Saved — copy it from Saved counts');
+$('saveBtn').addEventListener('click',()=>{const s=stats();if(!s)return;log.unshift({time:new Date().toLocaleTimeString(lang==='th'?'th-TH':undefined,{hour:'2-digit',minute:'2-digit'}),text:summary(s)});renderLog();toast(t('tSaved'));
   const c=document.querySelector('.card[data-key="log"]');if(c.dataset.zf!=='open')c.querySelector('.card-h').click();});
 $('clearLogBtn').addEventListener('click',()=>{log=[];renderLog();});
 $('copyLogBtn').addEventListener('click',()=>copyText(log.map(e=>e.text).join('\n')));
 renderLog();
 
-function copyText(t){
-  const done=()=>toast('Copied');
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>fallback());else fallback();
-  function fallback(){const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done();}catch(e){toast('Copy failed');}a.remove();}
+function copyText(txt){
+  const done=()=>toast(t('tCopied'));
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>fallback());else fallback();
+  function fallback(){const a=document.createElement('textarea');a.value=txt;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done();}catch(e){toast(t('tCopyFail'));}a.remove();}
 }
 let toastT=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200);}
@@ -606,8 +858,42 @@ $('pad').addEventListener('click',e=>{if(now()-lastPointer<700)return;if(e.detai
 $('pad').addEventListener('contextmenu',e=>e.preventDefault());
 $('undoBtn').addEventListener('click',undo);
 $('resetBtn').addEventListener('click',reset);
+
+/* ---------- focus mode: the whole screen counts ---------- */
+const fx=$('focus');
+const focusOpen=()=>!fx.hidden;
+let fxBack=null,fxFull=false;
+function openFocus(){
+  fxBack=document.activeElement;fx.hidden=false;document.body.style.overflow='hidden';render();
+  try{const p=fx.requestFullscreen&&fx.requestFullscreen({navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(e){} // refused inside some embeds: the overlay still fills the page
+  fx.focus();
+}
+function closeFocus(){
+  fx.hidden=true;document.body.style.overflow='';
+  try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}catch(e){}
+  try{(fxBack&&fxBack!==document.body&&fxBack.isConnected?fxBack:$('focusBtn')).focus();}catch(e){}
+}
+// leaving full screen with the system's own gesture or Esc also leaves focus mode
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement===fx)fxFull=true;else if(fxFull){fxFull=false;if(focusOpen())closeFocus();}});
+$('focusBtn').addEventListener('click',openFocus);
+$('fxExit').addEventListener('click',closeFocus);
+$('fxUndo').addEventListener('click',undo);
+fx.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.isPrimary===false||e.target.closest('.fx'))return; // corner buttons never count
+  e.preventDefault();const before=taps.length;tap();
+  if(taps.length!==before||taps.length===1){fx.classList.remove('hit');void fx.offsetWidth;fx.classList.add('hit');setTimeout(()=>fx.classList.remove('hit'),120);}
+});
+fx.addEventListener('contextmenu',e=>e.preventDefault());
+
 document.addEventListener('keydown',e=>{
   if(!$('clModal').hidden){if(e.key==='Escape')closeCL();return;}
+  if(focusOpen()){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+    if(e.key==='Escape'){e.preventDefault();closeFocus();}
+    else if(e.key===' '||(e.key==='Enter'&&!e.target.closest('.fx'))){e.preventDefault();tap();}
+    else if(e.key==='Backspace'){e.preventDefault();undo();}
+    return;
+  }
   if(ageOpen()){if(e.key==='Escape'){e.preventDefault();closeAge(true);}return;} // menu keys handled on #ageMenu
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   const tag=(e.target.tagName||'').toLowerCase();
@@ -616,6 +902,15 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Backspace'&&tag!=='input'&&tag!=='textarea'){e.preventDefault();undo();}
   else if(e.key==='Escape'&&taps.length){reset();}
 });
+
+/* ---------- language switch ---------- */
+function setLang(v){
+  lang=v;try{localStorage.setItem(LANG_KEY,v);}catch(e){}
+  applyStatic();paintAge();paintSound();paintTheme();render();
+  if(!$('clModal').hidden)$('clBody').innerHTML=clHtml();
+}
+$('langBtn').addEventListener('click',()=>setLang(lang==='th'?'en':'th'));
+applyStatic();
 render();
 </script>
 </body>

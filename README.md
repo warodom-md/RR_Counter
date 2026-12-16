@@ -3,7 +3,8 @@
 A bedside respiratory-rate counter by Warodom Phaenthong, M.D. Tap once at the start of each breath and the rate is
 worked out from the time between taps. It is one self-contained HTML page (`respiratory-rate-counter.html`, opened by
 `index.html`) that runs in the browser, with no installation. No counts or patient data leave the device; the only
-network request is the optional IBM Plex Sans font from Google Fonts (the system font is used when offline).
+network request is the optional IBM Plex Sans / IBM Plex Sans Thai fonts from Google Fonts (the system font is used when offline).
+English by default, with a Thai mode (TH/EN button).
 
 It is a teaching aid for healthcare professionals, not a substitute for clinical judgement.
 
@@ -16,9 +17,11 @@ It is a teaching aid for healthcare professionals, not a substitute for clinical
   0.2 s apart and second fingers are ignored as double touches. A tap more than 60 s after the last one starts a new count.
 - A soft tone on each counted breath (two notes when the minute is complete), with a mute button; vibration on phones that support it.
 - Breath-by-breath bar chart, undo, reset, and a session log of saved counts with Copy (cleared when the page closes).
-- NEWS2 respiration-rate points for adults ≥16 y (Royal College of Physicians, 2017) and WHO IMCI fast-breathing thresholds
-  for children under 5. Ages 5–15 show N/A: no threshold in the app's sources.
-- Keyboard: Space or Enter = breath, Backspace = undo, Esc = reset. Light and dark themes, phone layout.
+- Score by age: NEWS2 respiration-rate points for adults ≥16 y (Royal College of Physicians, 2017), WHO IMCI fast-breathing
+  thresholds for children under 5, and for 5–15 y the centile band of normal respiratory rate from Fleming et al.,
+  Lancet 2011 (Web Table 4). The paper sets no "abnormal" cut-off, so the app reports the centile only.
+- Focus mode: the whole screen becomes the tap area on a dark, low-glare background, so your eyes stay on the patient.
+- Keyboard: Space or Enter = breath, Backspace = undo, Esc = reset (Esc leaves focus mode). Light and dark themes, phone layout.
 
 Tap the version badge next to the title for the changelog.
 
