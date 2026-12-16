@@ -2,16 +2,20 @@
 
 A bedside respiratory-rate counter by Warodom Phaenthong, M.D. Tap once at the start of each breath and the rate is
 worked out from the time between taps. It is one self-contained HTML page (`respiratory-rate-counter.html`, opened by
-`index.html`) that runs in the browser, with no installation and no data sent anywhere.
+`index.html`) that runs in the browser, with no installation. No counts or patient data leave the device; the only
+network request is the optional IBM Plex Sans font from Google Fonts (the system font is used when offline).
 
 It is a teaching aid for healthcare professionals, not a substitute for clinical judgement.
 
 ## What it does
 
 - Rate = 60 × number of intervals ÷ seconds from the first tap to the last, updated on every tap; also the rate over the last 5 breaths.
-- Interval variation (SD ÷ mean), time since the last tap, longest interval, and a 60-second progress bar.
-- Breath-by-breath bar chart, undo last tap, reset, copy, and a session log of saved counts (cleared when the page closes).
-- A tap more than 60 s after the last one starts a new count.
+- A ring around the tap circle fills over 60 seconds; the score stays provisional until the taps span a full minute.
+- Interval variation (SD ÷ mean), longest interval and time since the last tap, behind one tap.
+- Possible missed or extra taps are flagged (interval > 1.7× or < 0.6× the median; the app's own data check). Taps under
+  0.2 s apart and second fingers are ignored as double touches. A tap more than 60 s after the last one starts a new count.
+- A soft tone on each counted breath (two notes when the minute is complete), with a mute button; vibration on phones that support it.
+- Breath-by-breath bar chart, undo, reset, and a session log of saved counts with Copy (cleared when the page closes).
 - NEWS2 respiration-rate points for adults ≥16 y (Royal College of Physicians, 2017) and WHO IMCI fast-breathing thresholds
   for children under 5. Ages 5–15 show N/A: no threshold in the app's sources.
 - Keyboard: Space or Enter = breath, Backspace = undo, Esc = reset. Light and dark themes, phone layout.

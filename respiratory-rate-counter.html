@@ -4,202 +4,233 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Respiratory Rate Counter</title>
+<meta name="claude:search" content="Respiratory rate counter: tap once per breath and the rate is calculated from the time between taps. Shows NEWS2 respiration-rate points for adults and WHO IMCI fast-breathing thresholds for children under 5, with a breath-by-breath chart and a session log.">
 <meta name="description" content="Tap once per breath; the respiratory rate is calculated from the time between taps.">
+<script>
+/* Optional font (Bedside UI kit): IBM Plex Sans; the system font is used when offline. */
+(function(){try{var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap';document.head.appendChild(l);}catch(e){}})();
+</script>
 <style>
+/* Tokens follow the Bedside UI kit (slate neutrals, indigo focus, soft two-layer shadow); teal is this app's accent. */
 :root{
-  --bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--ink:#15181d;--ink-2:#3d4450;--ink-3:#6b7380;
-  --rule:#e3e6eb;--rule-2:#cfd4db;--acc:#0e7c86;--acc-ink:#fff;
-  --k-teal:#0e7c86;--k-blue:#2f63c9;--k-amber:#b26a00;--k-green:#2e7d32;--k-red:#c62828;--k-violet:#6a4bc4;
-  --s0:#2e7d32;--s1:#9a7b00;--s2:#c26100;--s3:#c62828;
+  --bg:#f1f5f9;--surface:#fff;--surface-2:#f8fafc;--ink:#0f172a;--ink-2:#334155;--ink-3:#64748b;
+  --rule:#e2e8f0;--rule-2:#cbd5e1;--acc:#0d9488;--acc-ink:#fff;--focus:#6366f1;
+  --k-teal:#0d9488;--k-blue:#2563eb;--k-amber:#d97706;--k-green:#16a34a;--k-red:#e11d48;--k-violet:#7c3aed;
+  --s0:#059669;--s1:#ca8a04;--s2:#ea580c;--s3:#e11d48;
+  --shadow:0 0 2px rgba(15,23,42,.10),0 1px 3px rgba(15,23,42,.10);
+  --shadow-lg:0 0 2px rgba(15,23,42,.10),0 12px 32px rgba(15,23,42,.14);
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f1216;--surface:#171b21;--surface-2:#1f242c;--ink:#e9edf2;--ink-2:#c3cad4;--ink-3:#8c95a2;
-  --rule:#272d36;--rule-2:#353d48;--acc:#3cc0c9;--acc-ink:#062124;
-  --k-teal:#3cc0c9;--k-blue:#77a2f2;--k-amber:#e6a23c;--k-green:#66bb6a;--k-red:#ef6b6b;--k-violet:#a58cf0;
-  --s0:#66bb6a;--s1:#e0c040;--s2:#f0913a;--s3:#ef6b6b;color-scheme:dark;}}
+  --bg:#0b1220;--surface:#151f32;--surface-2:#101a2b;--ink:#e2e8f0;--ink-2:#cbd5e1;--ink-3:#94a3b8;
+  --rule:#263449;--rule-2:#334155;--acc:#2dd4bf;--acc-ink:#042f2e;--focus:#a5b4fc;
+  --k-teal:#2dd4bf;--k-blue:#60a5fa;--k-amber:#fbbf24;--k-green:#4ade80;--k-red:#fb7185;--k-violet:#a78bfa;
+  --s0:#34d399;--s1:#facc15;--s2:#fb923c;--s3:#fb7185;
+  --shadow:0 0 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.35);--shadow-lg:0 0 2px rgba(0,0,0,.5),0 12px 32px rgba(0,0,0,.5);color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#0f1216;--surface:#171b21;--surface-2:#1f242c;--ink:#e9edf2;--ink-2:#c3cad4;--ink-3:#8c95a2;
-  --rule:#272d36;--rule-2:#353d48;--acc:#3cc0c9;--acc-ink:#062124;
-  --k-teal:#3cc0c9;--k-blue:#77a2f2;--k-amber:#e6a23c;--k-green:#66bb6a;--k-red:#ef6b6b;--k-violet:#a58cf0;
-  --s0:#66bb6a;--s1:#e0c040;--s2:#f0913a;--s3:#ef6b6b;color-scheme:dark;}
+  --bg:#0b1220;--surface:#151f32;--surface-2:#101a2b;--ink:#e2e8f0;--ink-2:#cbd5e1;--ink-3:#94a3b8;
+  --rule:#263449;--rule-2:#334155;--acc:#2dd4bf;--acc-ink:#042f2e;--focus:#a5b4fc;
+  --k-teal:#2dd4bf;--k-blue:#60a5fa;--k-amber:#fbbf24;--k-green:#4ade80;--k-red:#fb7185;--k-violet:#a78bfa;
+  --s0:#34d399;--s1:#facc15;--s2:#fb923c;--s3:#fb7185;
+  --shadow:0 0 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.35);--shadow-lg:0 0 2px rgba(0,0,0,.5),0 12px 32px rgba(0,0,0,.5);color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:760px;margin:0 auto;padding:12px 16px 40px}
-.top{display:flex;align-items:flex-start;gap:10px;margin:4px 0 12px}
-.top h1{font-size:20px;line-height:1.25;margin:0;flex:1 1 auto;min-width:0}
-.top .sub{display:block;font-size:12.5px;font-weight:400;color:var(--ink-3);margin-top:2px}
-.ver{border:1px solid var(--rule-2);background:var(--surface-2);color:var(--ink-3);font:600 11px/1 var(--mono);padding:4px 8px;border-radius:999px;cursor:pointer;margin-left:8px;vertical-align:3px}
-.zth{width:32px;height:32px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid var(--rule-2);background:var(--surface);color:var(--ink-2);box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer}
-.zth:hover{background:var(--surface-2);color:var(--ink)}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-text-size-adjust:100%}
+.wrap{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font-family:inherit;transition:background-color .15s,color .15s,border-color .15s,filter .1s,transform .12s var(--ease)}
+button:active:not(:disabled){filter:brightness(.94)}
+
+/* header: title, version, theme */
+.top{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+.top h1{font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3;margin:0;flex:1 1 auto;min-width:0}
+.ver{border:1px solid var(--rule);background:var(--surface);color:var(--ink-3);font:600 11px/1 var(--mono);padding:4px 8px;border-radius:999px;cursor:pointer;margin-left:8px;vertical-align:2px}
+.zth{width:32px;height:32px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);box-shadow:var(--shadow);cursor:pointer}
+.zth:hover{color:var(--ink)}
 .zth svg{width:16px;height:16px;display:block}
-button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.btn{font:600 13.5px/1 inherit;font-family:inherit;padding:9px 13px;border-radius:9px;border:1px solid var(--rule-2);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px}
-.btn:hover{background:var(--surface-2)}
-.btn:disabled{opacity:.45;cursor:default}
-.btn.sm{padding:6px 10px;min-height:32px;font-size:12.5px}
 
-/* colour-coded foldable cards */
-.card{--k:var(--k-teal);background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--k);border-radius:12px;margin:0 0 12px;overflow:hidden}
-.card-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border:0;background:color-mix(in srgb,var(--k) 9%,var(--surface));color:var(--ink);font:700 15px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer}
-.card-h .t{flex:1 1 auto;min-width:0}
-.card-h .chev{flex:0 0 auto;width:18px;height:18px;color:var(--k);transition:transform .15s}
-.card[data-zf="closed"] .chev{transform:rotate(-90deg)}
-.card[data-zf="closed"] .card-b{display:none}
-.card-b{padding:12px 14px 14px;border-top:1px solid var(--rule)}
-.card.main .card-b{border-top:0;padding-top:14px}
-.k-teal{--k:var(--k-teal)}.k-blue{--k:var(--k-blue)}.k-amber{--k:var(--k-amber)}.k-green{--k:var(--k-green)}.k-violet{--k:var(--k-violet)}.k-red{--k:var(--k-red)}
+/* hero: rate, score line, circle, stats, actions */
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 8px}
+.rate{display:flex;align-items:baseline;justify-content:center;gap:6px;min-height:76px}
+.rate .n{font-size:72px;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.rate .n.blank{color:var(--rule-2)}
+.rate .u{font-size:16px;font-weight:500;color:var(--ink-3)}
+.rate .n.tick{animation:fadeNum .22s var(--ease)}
+@keyframes fadeNum{from{opacity:.35}to{opacity:1}}
+/* Fixed slots: text that comes and goes never moves the circle or the buttons. */
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;width:100%;height:40px;margin-top:6px}
+.meta .agewrap{justify-self:end}
+.score{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:600;line-height:1.25;text-align:left;color:var(--ink-3)}
+.score::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.score.s0{color:var(--s0)}.score.s1{color:var(--s1)}.score.s2{color:var(--s2)}.score.s3{color:var(--s3)}.score.na{color:var(--ink-3)}
+.score.prov span{text-decoration:underline dashed;text-decoration-thickness:1px;text-underline-offset:4px}
+.msg{height:40px;margin:6px 0 0;max-width:420px;font-size:13px;line-height:20px;color:var(--ink-3);overflow:hidden}
+.msg.warn{color:var(--k-amber);font-weight:600}
 
-/* age group */
-.lbl{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
-.agebar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
-.agebar .lbl{margin:0}
+/* age popup button (sits in the score line) */
 .agewrap{position:relative}
-.agebtn{display:inline-flex;align-items:center;gap:6px;font:600 13.5px/1.2 inherit;font-family:inherit;padding:8px 10px 8px 13px;min-height:36px;border-radius:999px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--surface));color:var(--ink);cursor:pointer}
-.agebtn svg{width:16px;height:16px;color:var(--acc);transition:transform .15s}
+.agebtn{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600;padding:5px 8px 5px 12px;min-height:32px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+.agebtn svg{width:15px;height:15px;color:var(--ink-3);transition:transform .2s var(--ease)}
 .agebtn[aria-expanded="true"] svg{transform:rotate(180deg)}
-.agemenu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;width:240px;max-width:calc(100vw - 32px);margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.agemenu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;width:240px;max-width:calc(100vw - 32px);margin:0;padding:4px;list-style:none;text-align:left;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-lg);animation:pop .16s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-4px)}to{opacity:1;transform:translate(-50%,0)}}
 .agemenu[hidden]{display:none}
-.agemenu li{display:flex;flex-direction:column;padding:8px 10px 8px 30px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;position:relative}
+.agemenu li{display:flex;flex-direction:column;padding:8px 10px 8px 30px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;position:relative}
 .agemenu li small{font-size:12px;font-weight:400;color:var(--ink-3)}
 .agemenu li:hover,.agemenu li:focus{background:var(--surface-2);outline:none}
 .agemenu li[aria-selected="true"]{color:var(--acc)}
-.agemenu li[aria-selected="true"]::before{content:"✓";position:absolute;left:10px;top:8px;font-weight:700}
+.agemenu li[aria-selected="true"]::before{content:"✓";position:absolute;left:11px;top:8px;font-weight:700}
 
-/* readout */
-.readout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:12px}
-.big{grid-column:1/-1;display:flex;align-items:baseline;justify-content:center;gap:8px;flex-wrap:wrap;text-align:center;padding:4px 0 0}
-.big .n{font:800 64px/1 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.big .u{font-size:16px;color:var(--ink-3);font-weight:600}
-.bigsub{grid-column:1/-1;text-align:center;font-size:13px;color:var(--ink-3);margin-top:-4px;min-height:20px}
-.stat{background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0}
-.stat .s-l{font-size:11.5px;color:var(--ink-3);font-weight:600}
-.stat .s-v{font:700 18px/1.25 inherit;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.stat .s-v small{font-size:12px;font-weight:500;color:var(--ink-3)}
-.band{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;min-height:30px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font:700 13px/1.25 inherit;border:1px solid currentColor;background:color-mix(in srgb,currentColor 10%,transparent);max-width:100%;text-align:center;border-radius:14px}
-.chip.prov{border-style:dashed}
-.bandnote{flex:0 0 100%;text-align:center;font-size:12.5px;color:var(--ink-3)}
-.bandnote.warn{color:var(--k-amber);font-weight:600}
-.chip.s0{color:var(--s0)}.chip.s1{color:var(--s1)}.chip.s2{color:var(--s2)}.chip.s3{color:var(--s3)}.chip.na{color:var(--ink-3)}
-
-/* tap pad */
-.pad-wrap{display:flex;justify-content:center;margin:6px 0 10px}
-.pad{position:relative;width:min(62vw,240px);aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;
-  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--acc) 82%,#fff) 0%,var(--acc) 70%);color:var(--acc-ink);
-  box-shadow:0 8px 24px color-mix(in srgb,var(--acc) 35%,transparent),inset 0 -6px 14px rgba(0,0,0,.15);
+/* tap circle with a 60-second ring */
+.padbox{position:relative;width:min(70vw,268px);aspect-ratio:1;margin:18px 0 6px}
+.padbox svg.prog{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.prog .track{stroke:var(--rule)}
+.prog .bar{stroke:var(--acc);transition:stroke-dashoffset .25s linear,stroke .3s}
+.prog .bar.done{stroke:var(--s0)}
+.pad{position:absolute;inset:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--acc) 28%,transparent);cursor:pointer;
+  background:color-mix(in srgb,var(--acc) 10%,var(--surface));color:var(--ink);box-shadow:var(--shadow);
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .08s}
-.pad:active,.pad.hit{transform:scale(.96)}
-.pad .pc{font:800 54px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.pad .pl{font:700 14px/1.2 inherit;text-transform:uppercase;letter-spacing:.06em;opacity:.92;padding:0 18px;text-align:center}
-.pad .ring{position:absolute;inset:0;border-radius:50%;pointer-events:none;border:3px solid var(--acc);opacity:0}
-.pad .ring.go{animation:ring .55s ease-out}
-@keyframes ring{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
-@media (prefers-reduced-motion:reduce){.pad .ring.go{animation:none}.pad{transition:none}}
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.pad:hover{background:color-mix(in srgb,var(--acc) 14%,var(--surface))}
+.pad:active,.pad.hit{transform:scale(.97);background:color-mix(in srgb,var(--acc) 20%,var(--surface))}
+.pad .pc{font-size:52px;font-weight:700;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums}
+.pad .pl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);padding:0 18px}
+.pad .pt{font:500 12px/1 var(--mono);color:var(--ink-3);margin-top:8px;font-variant-numeric:tabular-nums}
+.pad .ring{position:absolute;inset:-1px;border-radius:50%;pointer-events:none;border:2px solid var(--acc);opacity:0}
+.pad .ring.go{animation:ring .6s var(--ease)}
+@keyframes ring{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(1.12)}}
 
-.prog{margin:4px 0 10px}
-.prog .bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--rule)}
-.prog .fill{height:100%;width:0;background:var(--acc);transition:width .2s linear}
-.prog .fill.done{background:var(--s0)}
-.prog .pt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);margin-top:4px}
-.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.hint{font-size:12.5px;color:var(--ink-3);text-align:center;margin:10px 0 0}
-kbd{font:600 11px/1 var(--mono);border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:var(--surface-2);color:var(--ink-2)}
+/* one quiet stats line; detail on tap */
+.statline{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 14px;min-height:34px;margin-top:6px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--ink-2);font-size:13.5px;cursor:pointer}
+.statline:disabled{visibility:hidden}
+@media (max-width:360px){.statline{min-height:56px}}
+.statline:hover{background:var(--surface)}
+.statline b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.statline .k{color:var(--ink-3)}
+.statline svg{width:14px;height:14px;color:var(--ink-3);transition:transform .2s var(--ease)}
+.statline[aria-expanded="true"] svg{transform:rotate(180deg)}
+.statmore{width:100%;max-width:360px;margin:14px 0 0;padding:4px 14px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);text-align:left;animation:fade .2s var(--ease)}
+.statmore[hidden]{display:none}
+.statmore div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--rule);font-size:13.5px}
+.statmore div:first-child{border-top:0}
+.statmore dt{color:var(--ink-3);margin:0}
+.statmore dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 
-/* chart + log */
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.btn{font-size:13.5px;font-weight:600;line-height:1;padding:9px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px;box-shadow:var(--shadow)}
+.btn svg{width:15px;height:15px;color:var(--ink-3)}
+.btn:hover:not(:disabled){border-color:var(--rule-2)}
+.btn:disabled{opacity:.4;cursor:default;box-shadow:none}
+.btn.sm{padding:6px 11px;min-height:32px;font-size:12.5px}
+.hint{display:none;font-size:12px;color:var(--ink-3);margin:12px 0 0}
+@media (hover:hover) and (pointer:fine){.hint{display:block}}
+kbd{font:600 11px/1 var(--mono);border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:var(--surface);color:var(--ink-2)}
+
+/* lighter colour-coded foldable blocks */
+.blocks{margin-top:22px}
+.card{--k:var(--k-teal);background:var(--surface);border-radius:14px;margin:0 0 10px;box-shadow:var(--shadow);overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:none;color:var(--ink);font-size:14.5px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}
+.card-h::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--k);flex:0 0 auto}
+.card-h:hover{background:var(--surface-2)}
+.card-h .t{flex:1 1 auto;min-width:0}
+.card-h .chev{flex:0 0 auto;width:17px;height:17px;color:var(--ink-3);transition:transform .2s var(--ease)}
+.card[data-zf="closed"] .chev{transform:rotate(-90deg)}
+.card[data-zf="closed"] .card-b{display:none}
+.card[data-zf="open"] .card-b{animation:fade .2s var(--ease)}
+.card-b{padding:4px 14px 14px 32px;font-size:14px;color:var(--ink-2)}
+.k-teal{--k:var(--k-teal)}.k-blue{--k:var(--k-blue)}.k-amber{--k:var(--k-amber)}.k-green{--k:var(--k-green)}.k-violet{--k:var(--k-violet)}.k-red{--k:var(--k-red)}
+
+/* chart, log, tables */
 .chart{width:100%;height:auto;display:block}
-.chart text{font:11px system-ui,sans-serif;fill:var(--ink-3)}
+.chart text{font:11px var(--font);fill:var(--ink-3)}
 .empty{color:var(--ink-3);font-size:13.5px;margin:0}
-.ivl{font:12.5px/1.6 var(--mono);color:var(--ink-2);overflow-wrap:anywhere;margin:8px 0 0}
+.ivl{font:12px/1.6 var(--mono);color:var(--ink-3);overflow-wrap:anywhere;margin:8px 0 0}
 .log{list-style:none;margin:0;padding:0}
 .log li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--rule);font-size:13.5px}
 .log li:first-child{border-top:0}
 .log .lt{flex:0 0 auto;font:600 12px/1.6 var(--mono);color:var(--ink-3)}
 .log .lx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.card-b .actions{justify-content:flex-start;margin-top:10px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--rule);vertical-align:top}
-th{font-size:12px;color:var(--ink-3);border-top:0}
+th{font-size:12px;font-weight:600;color:var(--ink-3);border-top:0}
 td.sc{font-weight:700;white-space:nowrap}
 .note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0}
-.card-b p{margin:0 0 8px}.card-b ul,.card-b ol{margin:0 0 8px;padding-left:20px}
+.card-b p{margin:0 0 8px}.card-b ul,.card-b ol{margin:0 0 8px;padding-left:18px}
+.card-b b{color:var(--ink)}
 .src li{margin-bottom:6px;overflow-wrap:anywhere}
 a{color:var(--acc)}
 
 /* toast + changelog modal */
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:9px;font-size:13.5px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;text-align:center}
-.toast.on{opacity:1}
-.zcl-back{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60}
+.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:50;text-align:center;box-shadow:var(--shadow-lg)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.zcl-back{position:fixed;inset:0;background:rgba(15,23,42,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60}
 .zcl-back[hidden]{display:none}
-.zcl-modal{background:var(--surface);color:var(--ink);border-radius:14px;max-width:520px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px;border:1px solid var(--rule-2)}
+.zcl-modal{background:var(--surface);color:var(--ink);border-radius:16px;max-width:520px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px;box-shadow:var(--shadow-lg);animation:fade .2s var(--ease)}
 .zcl-modal header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .zcl-modal h2{font-size:17px;margin:0}
 .cl-item h3{font-size:15px;margin:10px 0 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .cl-item h3 span{font-size:12.5px;font-weight:500;color:var(--ink-3)}
 .cl-item h5{margin:6px 0 2px;font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
 .cl-item ul{margin:0;padding-left:20px;font-size:13.5px}
-@media (max-width:420px){.big .n{font-size:56px}.pad .pc{font-size:46px}}
-@media print{.zth,.ver,.pad-wrap,.actions,.hint,.prog,.toast{display:none!important}.card[data-zf] .card-b{display:block!important}}
+@media (max-width:360px){.rate .n{font-size:60px}.pad .pc{font-size:44px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{.zth,.ver,.padbox,.actions,.hint,.toast,.statline svg{display:none!important}.card[data-zf] .card-b{display:block!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <h1>Respiratory Rate Counter<button type="button" class="ver" id="verBtn" title="What's new"></button>
-      <span class="sub">Tap once per breath — the rate is worked out from the time between taps</span></h1>
+    <h1>Respiratory Rate Counter<button type="button" class="ver" id="verBtn" title="What's new"></button></h1>
+    <button type="button" class="zth" id="soundBtn"></button>
     <button type="button" class="zth" id="themeBtn"></button>
   </header>
 
-  <section class="card k-teal main" aria-label="Counter">
-    <div class="card-b">
-      <div class="agebar">
-        <span class="lbl" id="ageLbl">Age group</span>
-        <span class="agewrap">
-          <button type="button" class="agebtn" id="ageBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ageLbl ageBtn"><span id="ageCur"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <ul class="agemenu" id="ageMenu" role="listbox" aria-labelledby="ageLbl" hidden>
-            <li role="option" tabindex="-1" data-age="adult">Adult ≥16 y<small>NEWS2 points</small></li>
-            <li role="option" tabindex="-1" data-age="u2m">Infant &lt;2 mo<small>WHO fast breathing ≥60</small></li>
-            <li role="option" tabindex="-1" data-age="2to12m">2–12 mo<small>WHO fast breathing ≥50</small></li>
-            <li role="option" tabindex="-1" data-age="1to5y">1–5 y<small>WHO fast breathing ≥40</small></li>
-            <li role="option" tabindex="-1" data-age="5to16y">5–15 y<small>No score (N/A)</small></li>
-          </ul>
-        </span>
-      </div>
+  <main class="hero" aria-label="Counter">
+    <div class="rate" aria-live="polite"><span class="n blank" id="rrBig">—</span><span class="u">/min</span></div>
 
-      <div class="readout" aria-live="polite">
-        <div class="big"><span class="n" id="rrBig">—</span><span class="u">breaths/min</span></div>
-        <div class="bigsub" id="rrSub">Tap the circle at the start of each breath in</div>
-        <div class="band" id="band"></div>
-      </div>
-
-      <div class="pad-wrap">
-        <button type="button" class="pad" id="pad" aria-label="Tap for each breath"><span class="ring" id="ring"></span><span class="pc" id="padCount">0</span><span class="pl" id="padLbl">Tap each breath</span></button>
-      </div>
-
-      <div class="prog">
-        <div class="bar"><div class="fill" id="progFill"></div></div>
-        <div class="pt"><span id="progT">Counted 0:00 of 1:00</span><span id="progN">0 breaths</span></div>
-      </div>
-
-      <div class="readout">
-        <div class="stat"><div class="s-l">Last 5 breaths</div><div class="s-v" id="rrLast">—</div></div>
-        <div class="stat"><div class="s-l">Interval variation</div><div class="s-v" id="rrVar">—</div></div>
-        <div class="stat"><div class="s-l">Since last tap</div><div class="s-v" id="sinceLast">—</div></div>
-        <div class="stat"><div class="s-l">Longest interval</div><div class="s-v" id="rrLong">—</div></div>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="btn" id="undoBtn" disabled>↶ Undo last tap</button>
-        <button type="button" class="btn" id="resetBtn" disabled>Reset</button>
-        <button type="button" class="btn" id="saveBtn" disabled>Save to log</button>
-        <button type="button" class="btn" id="copyBtn" disabled>Copy</button>
-      </div>
-      <p class="hint">Keyboard: <kbd>Space</kbd> or <kbd>Enter</kbd> = breath · <kbd>Backspace</kbd> = undo · <kbd>Esc</kbd> = reset. A tap more than 60 s after the last one starts a new count.</p>
+    <div class="meta">
+      <span class="agewrap">
+        <button type="button" class="agebtn" id="ageBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Age group" title="Age group (sets the score)"><span id="ageCur"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="agemenu" id="ageMenu" role="listbox" aria-label="Age group" hidden>
+          <li role="option" tabindex="-1" data-age="adult">Adult ≥16 y<small>NEWS2 points</small></li>
+          <li role="option" tabindex="-1" data-age="u2m">Infant &lt;2 mo<small>WHO fast breathing ≥60</small></li>
+          <li role="option" tabindex="-1" data-age="2to12m">2–12 mo<small>WHO fast breathing ≥50</small></li>
+          <li role="option" tabindex="-1" data-age="1to5y">1–5 y<small>WHO fast breathing ≥40</small></li>
+          <li role="option" tabindex="-1" data-age="5to16y">5–15 y<small>No score (N/A)</small></li>
+        </ul>
+      </span>
+      <span class="score na" id="score"><span id="scoreTxt"></span></span>
     </div>
-  </section>
+    <p class="msg" id="msg" aria-live="polite">Tap the circle at the start of each breath in</p>
 
+    <div class="padbox">
+      <svg class="prog" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="48" fill="none" stroke-width="1.5"/><circle class="bar" id="progBar" cx="50" cy="50" r="48" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59"/></svg>
+      <button type="button" class="pad" id="pad" aria-label="Tap for each breath"><span class="ring" id="ring"></span><span class="pc" id="padCount">0</span><span class="pl" id="padLbl">Tap each breath</span><span class="pt" id="padTime">0:00 / 1:00</span></button>
+    </div>
+
+    <button type="button" class="statline" id="statBtn" aria-expanded="false" aria-controls="statMore" disabled><span><span class="k">Last 5</span> <b id="rrLast">—</b></span><span><span class="k">Variation</span> <b id="rrVar">—</b></span><span><span class="k">Longest</span> <b id="rrLong">—</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+
+    <div class="actions">
+      <button type="button" class="btn" id="undoBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+      <button type="button" class="btn" id="resetBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+      <button type="button" class="btn" id="saveBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save</button>
+    </div>
+    <p class="hint">Keyboard: <kbd>Space</kbd> or <kbd>Enter</kbd> = breath · <kbd>Backspace</kbd> = undo · <kbd>Esc</kbd> = reset</p>
+    <dl class="statmore" id="statMore" hidden>
+      <div><dt>Average</dt><dd id="dAvg">—</dd></div>
+      <div><dt>Last 5 breaths</dt><dd id="dLast">—</dd></div>
+      <div><dt>Interval variation</dt><dd id="dVar">—</dd></div>
+      <div><dt>Longest interval</dt><dd id="dLong">—</dd></div>
+      <div><dt>Since last tap</dt><dd id="sinceLast">—</dd></div>
+    </dl>
+  </main>
+
+  <div class="blocks">
   <section class="card k-blue" data-key="intervals">
     <button type="button" class="card-h" aria-expanded="true"><span class="t">Breath-by-breath rate</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
@@ -213,7 +244,7 @@ a{color:var(--acc)}
     <div class="card-b">
       <ul class="log" id="log"></ul>
       <p class="empty" id="logEmpty">No saved counts yet. Saved counts stay only until this page is closed.</p>
-      <div class="actions" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn sm" id="copyLogBtn" disabled>Copy all</button><button type="button" class="btn sm" id="clearLogBtn" disabled>Clear log</button></div>
+      <div class="actions"><button type="button" class="btn sm" id="copyLogBtn" disabled>Copy all</button><button type="button" class="btn sm" id="clearLogBtn" disabled>Clear log</button></div>
     </div>
   </section>
 
@@ -249,14 +280,13 @@ a{color:var(--acc)}
     <button type="button" class="card-h" aria-expanded="true"><span class="t">How the rate is calculated</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="card-b">
       <ul>
-        <li>Each tap marks the start of a breath. N taps give N − 1 intervals.</li>
+        <li>Tap the circle once per breath; the rate is worked out from the time between taps. Each tap marks the start of a breath, so N taps give N − 1 intervals.</li>
         <li><b>Rate</b> = 60 × (number of intervals) ÷ (seconds from first to last tap). This is the same as 60 ÷ the mean interval.</li>
-        <li><b>Last 5 breaths</b> uses the last 5 intervals only, so it follows a change in rate faster.</li>
-        <li><b>Interval variation</b> = standard deviation ÷ mean of the intervals (shown from 3 intervals on).</li>
-        <li>Taps under 0.2 s apart (faster than 300/min) and a second finger are ignored as double touches.</li>
+        <li><b>Last 5</b> uses the last 5 intervals only, so it follows a change in rate faster.</li>
+        <li><b>Variation</b> = standard deviation ÷ mean of the intervals (shown from 3 intervals on). Tap the figures under the circle for the full detail.</li>
+        <li>Taps under 0.2 s apart (faster than 300/min) and a second finger are ignored as double touches. A tap more than 60 s after the last one starts a new count.</li>
         <li>From 4 intervals on, an interval more than 1.7× or less than 0.6× the median is flagged amber as a possible missed or extra tap. This is the app's own data check, not a clinical criterion; irregular breathing also triggers it. Flagged intervals still count in the rate.</li>
-        <li>The score is marked provisional until the taps span a full minute.</li>
-        <li>The bar fills over 60 s from the first tap. WHO IMCI asks for breaths to be counted over one full minute in children [2]; a short count from a few taps can be off by several breaths per minute.</li>
+        <li>The ring around the circle fills over 60 s from the first tap, and the score is marked provisional until the taps span a full minute. WHO IMCI asks for breaths to be counted over one full minute in children [2]; a short count from a few taps can be off by several breaths per minute.</li>
         <li>Tap the same point of each breath (e.g. start of chest rise), and watch without telling the patient, as people change their breathing when they know it is being counted.</li>
       </ul>
     </div>
@@ -272,6 +302,7 @@ a{color:var(--acc)}
       <p class="note">A teaching aid; it does not replace clinical judgement.</p>
     </div>
   </section>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -288,6 +319,15 @@ const $=id=>document.getElementById(id);
 
 /* ---------- changelog ---------- */
 const changelogData=[
+  {version:'v1.3.1',date:'December 16, 2026',features:[
+    'A soft tone sounds on every counted breath, and two gentle notes on the tap that completes the full minute; the speaker button next to the theme button mutes it, and the app remembers your choice. Ignored double touches make no sound.',
+    'New minimal look: one calm screen with the rate, the score line, the tap circle and three buttons; the rest is folded below.',
+    'The age group button now sits in the score line, next to the score it sets; a provisional score is underlined with dashes, and one message line below says “count a full minute” or warns of a possible missed or extra tap.',
+    'The circle and the buttons stay in place while you count: the score, the message and the figures line each keep a fixed space, and the full detail opens below the buttons.',
+    'A thin ring around the circle fills over 60 seconds (it replaces the progress bar), and the counted time shows inside the circle; it waits at 0:59 until a tap completes the minute.',
+    'The four stat boxes are now one line (Last 5 · Variation · Longest); tap it for the full detail, including the time since the last tap.',
+    'Softer design from the Bedside UI kit: IBM Plex Sans font (system font when offline), soft shadows, round soft buttons with icons, gentle fades; all motion is off when the phone asks for reduced motion.',
+    'Copy is now in the saved-counts log (“Copy all”); the keyboard hint shows on computers only.'],bugs:[]},
   {version:'v1.1.2',date:'November 4, 2026',features:[
     'The counter is now the fixed main screen: always open, with no fold header.',
     'Age group is now one button showing the current group; tap it to pick another from a popup list that also says which score each group uses.'],bugs:[]},
@@ -310,6 +350,33 @@ function closeCL(){$('clModal').hidden=true;document.body.style.overflow='';try{
 $('verBtn').addEventListener('click',openCL);
 $('clModal').addEventListener('click',e=>{if(e.target.id==='clModal'||e.target.closest('[data-close]'))closeCL();});
 
+/* ---------- click sound (Web Audio, no files; on by default, remembered) ---------- */
+const SOUND_KEY='rrc-sound';
+let soundOn=true;try{soundOn=localStorage.getItem(SOUND_KEY)!=='off';}catch(e){}
+let actx=null;
+function clickSound(done){
+  if(!soundOn)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    // soft tone: pure sine, gentle 10 ms rise, smooth 0.2 s fade, quiet.
+    // The tap that completes the minute plays two soft notes, a fifth apart.
+    const note=(f,at,vol)=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.type='sine';o.frequency.setValueAtTime(f,at);
+      g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+0.01);g.gain.exponentialRampToValueAtTime(0.0001,at+0.2);
+      o.connect(g);g.connect(actx.destination);o.start(at);o.stop(at+0.22);
+    };
+    const t=actx.currentTime;
+    if(done){note(660,t,0.16);note(990,t+0.12,0.14);}else note(660,t,0.16);
+  }catch(e){}
+}
+const SPK_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const SPK_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+function paintSound(){const b=$('soundBtn');b.innerHTML=soundOn?SPK_ON:SPK_OFF;b.setAttribute('aria-pressed',soundOn);const l=soundOn?'Sound on — tap to mute':'Sound off — tap to turn on';b.setAttribute('aria-label',l);b.title=l;}
+$('soundBtn').addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem(SOUND_KEY,soundOn?'on':'off');}catch(e){}paintSound();if(soundOn)clickSound();});
+paintSound();
+
 /* ---------- theme: sun/moon ---------- */
 const root=document.documentElement;
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
@@ -323,10 +390,9 @@ if(mq){if(mq.addEventListener)mq.addEventListener('change',paintTheme);else if(m
 try{const v=localStorage.getItem('rrc-theme');if(v==='light'||v==='dark')root.setAttribute('data-theme',v);}catch(e){}
 paintTheme();
 
-/* ---------- foldable blocks (main block open by default) ---------- */
+/* ---------- foldable blocks (the counter itself never folds) ---------- */
 const FOLD_KEY='zfold2:'+document.title;
 let foldState={};try{foldState=JSON.parse(localStorage.getItem(FOLD_KEY)||'{}')||{};}catch(e){}
-// The counter (.card.main) is the main screen: no header, never folds.
 document.querySelectorAll('.card[data-key]').forEach(c=>{
   const k=c.dataset.key,h=c.querySelector('.card-h');
   const open=foldState[k]==='o';
@@ -341,7 +407,7 @@ let age='adult';try{const a=localStorage.getItem(AGE_KEY);if(a)age=a;}catch(e){}
 const AGES={adult:'Adult ≥16 y',u2m:'Infant <2 mo','2to12m':'2–12 mo','1to5y':'1–5 y','5to16y':'5–15 y'};
 if(!AGES[age])age='adult';
 const ageOpts=[...document.querySelectorAll('#ageMenu [data-age]')];
-function paintAge(){$('ageCur').textContent=AGES[age];ageOpts.forEach(o=>o.setAttribute('aria-selected',o.dataset.age===age));}
+function paintAge(){$('ageCur').textContent=AGES[age];$('ageBtn').setAttribute('aria-label','Age group: '+AGES[age]);ageOpts.forEach(o=>o.setAttribute('aria-selected',o.dataset.age===age));}
 const ageOpen=()=>!$('ageMenu').hidden;
 function openAge(){$('ageMenu').hidden=false;$('ageBtn').setAttribute('aria-expanded','true');(ageOpts.find(o=>o.dataset.age===age)||ageOpts[0]).focus();}
 function closeAge(refocus){$('ageMenu').hidden=true;$('ageBtn').setAttribute('aria-expanded','false');if(refocus)$('ageBtn').focus();}
@@ -358,16 +424,18 @@ $('ageMenu').addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{if(ageOpen()&&!e.target.closest('.agewrap'))closeAge(false);});
 paintAge();
 
-/* Score for a whole-number rate. Returns {cls,text}. Sources: [1] NEWS2, [2] WHO IMCI. */
+/* Score for a whole-number rate. Returns {cls,text,short}: text for copy/log, short for the score line.
+   Sources: [1] NEWS2, [2] WHO IMCI. */
 function scoreFor(rr){
   if(age==='adult'){
     const p=rr<=8?3:rr<=11?1:rr<=20?0:rr<=24?2:3;
     const word=rr<=11?'low':rr<=20?'normal range':'high';
-    return {cls:'s'+p,text:`NEWS2 RR points: ${p} (${word})`};
+    return {cls:'s'+p,text:`NEWS2 RR points: ${p} (${word})`,short:`NEWS2 ${p} · ${word==='normal range'?'normal':word}`};
   }
   const cut={u2m:60,'2to12m':50,'1to5y':40}[age];
-  if(!cut)return {cls:'na',text:'Score N/A for 5–15 y (no threshold in sources)'};
-  return rr>=cut?{cls:'s3',text:`Fast breathing (WHO ≥${cut}/min)`}:{cls:'s0',text:`Not fast breathing (WHO threshold ${cut}/min)`};
+  if(!cut)return {cls:'na',text:'Score N/A for 5–15 y (no threshold in sources)',short:'No score (N/A)'};
+  return rr>=cut?{cls:'s3',text:`Fast breathing (WHO ≥${cut}/min)`,short:`Fast breathing (≥${cut})`}
+                :{cls:'s0',text:`Not fast breathing (WHO threshold ${cut}/min)`,short:`Not fast (<${cut})`};
 }
 
 /* ---------- counting ---------- */
@@ -426,8 +494,9 @@ function tap(){
   taps.push(t);
   wakeOn();
   const ring=$('ring');ring.classList.remove('go');void ring.offsetWidth;ring.classList.add('go');
-  const pad=$('pad');pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),90);
+  const pad=$('pad');pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),110);
   try{navigator.vibrate&&navigator.vibrate(18);}catch(e){}
+  clickSound(taps.length>1&&t-taps[0]>=FULL_MIN&&taps[taps.length-2]-taps[0]<FULL_MIN);
   render();
 }
 function undo(){if(!taps.length)return;taps.pop();if(!taps.length)wallStart=null;render();}
@@ -440,44 +509,56 @@ function summary(s){
   return `RR ${Math.round(s.avg)}/min (${s.n} breaths over ${fmtS(s.span)}${s.full?'':', under 1 min — provisional'}; last ${s.k}: ${Math.round(s.last)}/min${s.cv!=null?'; interval variation ±'+Math.round(s.cv*100)+'%':''}${fl?'; check: '+fl:''}) — ${AGES[age]}: ${sc.text} — ${when}`;
 }
 
+function setNum(el,v){if(el.textContent===String(v))return;el.textContent=v;el.classList.remove('tick');void el.offsetWidth;el.classList.add('tick');}
+
 function render(){
   const s=stats(),n=taps.length;
   $('padCount').textContent=n;
-  $('padLbl').textContent=n===0?'Tap each breath':n===1?'Tap next breath':'Breaths';
-  $('progN').textContent=n+(n===1?' breath':' breaths');
-  $('undoBtn').disabled=!n;$('resetBtn').disabled=!n;$('saveBtn').disabled=!s;$('copyBtn').disabled=!s;
+  $('padLbl').textContent=n===0?'Tap each breath':n===1?'Next breath':'breaths';
+  $('undoBtn').disabled=!n;$('resetBtn').disabled=!n;$('saveBtn').disabled=!s;
+  // Every slot above the circle keeps its size in every state, so the circle and the buttons never move.
+  $('statBtn').disabled=!s;if(!s){$('statMore').hidden=true;$('statBtn').setAttribute('aria-expanded','false');}
+  const msg=$('msg'),score=$('score');
   if(!s){
-    $('rrBig').textContent='—';$('rrLast').textContent='—';$('rrVar').textContent='—';$('rrLong').textContent='—';
-    $('rrSub').textContent=n?'Tap again at the start of the next breath':'Tap the circle at the start of each breath in';
-    $('band').innerHTML='';
+    setNum($('rrBig'),'—');$('rrBig').classList.add('blank');
+    msg.className='msg';msg.textContent=n?'Tap again at the start of the next breath':'Tap the circle at the start of each breath in';
+    score.className='score na';$('scoreTxt').textContent=age==='adult'?'NEWS2 —':age==='5to16y'?'No score (N/A)':'WHO —';score.title='';
+    ['rrLast','rrVar','rrLong','dAvg','dLast','dVar','dLong'].forEach(id=>$(id).textContent='—');
   }else{
-    $('rrBig').textContent=Math.round(s.avg);
-    $('rrSub').textContent=`Average of ${s.iv.length} interval${s.iv.length>1?'s':''} over ${fmtS(s.span)} (${r1(s.avg)}/min)`;
-    $('rrLast').innerHTML=`${Math.round(s.last)} <small>/min</small>`;
-    $('rrVar').innerHTML=s.cv==null?'<small>needs 3 intervals</small>':`±${Math.round(s.cv*100)}%`;
-    $('rrLong').innerHTML=`${(s.longest/1000).toFixed(1)} <small>s</small>`;
+    setNum($('rrBig'),Math.round(s.avg));$('rrBig').classList.remove('blank');
     const sc=scoreFor(Math.round(s.avg)),fl=flagNote(s);
-    $('band').innerHTML=`<span class="chip ${sc.cls}${s.full?'':' prov'}">${sc.text}${s.full?'':' · provisional'}</span>`
-      +(s.full?'':'<span class="bandnote">Count a full minute before scoring</span>')
-      +(fl?`<span class="bandnote warn">⚠ ${fl} — check, or Undo / Reset. Irregular breathing also does this.</span>`:'');
+    score.className='score '+sc.cls+(s.full?'':' prov');$('scoreTxt').textContent=sc.short;
+    score.title=sc.text+(s.full?'':' — provisional: count a full minute before scoring');
+    msg.className='msg'+(fl?' warn':'');
+    msg.textContent=fl?`⚠ Check: ${fl}`:s.full?'':'Provisional — count a full minute before scoring';
+    const lastTxt=`${Math.round(s.last)}/min`,varTxt=s.cv==null?'—':`±${Math.round(s.cv*100)}%`,longTxt=`${(s.longest/1000).toFixed(1)} s`;
+    $('rrLast').textContent=lastTxt;$('rrVar').textContent=varTxt;$('rrLong').textContent=longTxt;
+    $('dAvg').textContent=`${r1(s.avg)}/min · ${s.iv.length} interval${s.iv.length>1?'s':''} over ${fmtS(s.span)}`;
+    $('dLast').textContent=`${lastTxt} (last ${s.k})`;
+    $('dVar').textContent=s.cv==null?'needs 3 intervals':varTxt;
+    $('dLong').textContent=longTxt;
   }
   renderChart(s);
   tick();
 }
 
+const RING_C=2*Math.PI*48; // circumference of the 60-second ring (r = 48 in its viewBox)
 function tick(){
-  const n=taps.length;
-  if(!n){$('sinceLast').textContent='—';$('progFill').style.width='0';$('progFill').classList.remove('done');$('progT').textContent='Counted 0:00 of 1:00';return;}
+  const n=taps.length,bar=$('progBar');
+  if(!n){$('sinceLast').textContent='—';bar.style.strokeDashoffset=RING_C;bar.classList.remove('done');$('padTime').textContent='0:00 / 1:00';return;}
   const t=now(),since=t-taps[n-1];
   if(since>NEW_COUNT_GAP)wakeOff();
-  $('sinceLast').innerHTML=since>NEW_COUNT_GAP?'<small>next tap starts new count</small>':`${(since/1000).toFixed(1)} <small>s</small>`;
+  $('sinceLast').textContent=since>NEW_COUNT_GAP?'next tap starts a new count':`${(since/1000).toFixed(1)} s`;
   const span=taps[n-1]-taps[0];
   const el=Math.min(t-taps[0],since>NEW_COUNT_GAP?span:Infinity);
-  $('progFill').style.width=Math.min(100,el/FULL_MIN*100)+'%';
-  $('progFill').classList.toggle('done',span>=FULL_MIN);
-  $('progT').textContent=span>=FULL_MIN?`Counted ${fmtClock(span)} — full minute ✓`:`Counted ${fmtClock(el)} of 1:00`;
+  bar.style.strokeDashoffset=RING_C*(1-Math.min(1,el/FULL_MIN));
+  bar.classList.toggle('done',span>=FULL_MIN);
+  // the minute counts as done only when a tap lands at or after 60 s, so the clock waits at 1:00 for that tap
+  $('padTime').textContent=span>=FULL_MIN?`${fmtClock(span)} ✓`:`${fmtClock(Math.min(el,FULL_MIN-1))} / 1:00`;
 }
 setInterval(()=>{if(taps.length)tick();},200);
+
+$('statBtn').addEventListener('click',()=>{const o=$('statMore').hidden;$('statMore').hidden=!o;$('statBtn').setAttribute('aria-expanded',o);});
 
 function renderChart(s){
   const box=$('chartBox');
@@ -489,7 +570,7 @@ function renderChart(s){
   const bw=(W-L-R)/rates.length;
   let g='';
   for(let v=0;v<=top;v+=top>60?20:10)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
-  const bars=rates.map((r,i)=>{const x=L+i*bw+bw*.15,h=y(0)-y(r);return `<rect x="${x.toFixed(1)}" y="${y(r).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fl[i]?'var(--k-amber)':'var(--k-blue)'}" opacity=".8"><title>Breath ${s.iv.length-rates.length+i+1}: ${r.toFixed(1)}/min${fl[i]==='long'?' — long interval (missed tap?)':fl[i]==='short'?' — short interval (extra tap?)':''}</title></rect>`;}).join('');
+  const bars=rates.map((r,i)=>{const x=L+i*bw+bw*.15,h=y(0)-y(r);return `<rect x="${x.toFixed(1)}" y="${y(r).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fl[i]?'var(--k-amber)':'var(--k-blue)'}" opacity=".75"><title>Breath ${s.iv.length-rates.length+i+1}: ${r.toFixed(1)}/min${fl[i]==='long'?' — long interval (missed tap?)':fl[i]==='short'?' — short interval (extra tap?)':''}</title></rect>`;}).join('');
   const avgLine=`<line x1="${L}" x2="${W-R}" y1="${y(s.avg)}" y2="${y(s.avg)}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 4"/>`;
   box.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Breath-by-breath rate chart">${g}${bars}${avgLine}<text x="${L}" y="${H-5}">breaths/min per interval${rates.length<s.iv.length?' (last 40)':''}</text></svg>`;
   $('ivlList').textContent='Intervals (s): '+s.iv.map((x,i)=>(x/1000).toFixed(1)+(s.flags[i]?'⚠':'')).join(' · ')+(s.nLong+s.nShort?'  (⚠ = amber bar: more than 1.7× or less than 0.6× the median interval)':'');
@@ -501,11 +582,10 @@ function renderLog(){
   $('log').innerHTML=log.map(e=>`<li><span class="lt">${e.time}</span><span class="lx">${e.text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span></li>`).join('');
   $('logEmpty').hidden=log.length>0;$('copyLogBtn').disabled=!log.length;$('clearLogBtn').disabled=!log.length;
 }
-$('saveBtn').addEventListener('click',()=>{const s=stats();if(!s)return;log.unshift({time:new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),text:summary(s)});renderLog();toast('Saved to log');
+$('saveBtn').addEventListener('click',()=>{const s=stats();if(!s)return;log.unshift({time:new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),text:summary(s)});renderLog();toast('Saved — copy it from Saved counts');
   const c=document.querySelector('.card[data-key="log"]');if(c.dataset.zf!=='open')c.querySelector('.card-h').click();});
 $('clearLogBtn').addEventListener('click',()=>{log=[];renderLog();});
 $('copyLogBtn').addEventListener('click',()=>copyText(log.map(e=>e.text).join('\n')));
-$('copyBtn').addEventListener('click',()=>{const s=stats();if(s)copyText(summary(s));});
 renderLog();
 
 function copyText(t){
